@@ -33,9 +33,14 @@ type Server struct {
 	URL string
 
 	// Made-up data, served as FreeScout serves it.
-	Me    map[string]any    // GET /api/users/me
-	Users []map[string]any  // GET /api/users, paged
-	Files map[string][]byte // attachment files by URL path, served whatever the query
+	Me    map[string]any   // GET /api/users/me
+	Users []map[string]any // GET /api/users, paged
+	// Mailboxes is GET /api/mailboxes, paged; a userId parameter is recorded, not applied.
+	Mailboxes []map[string]any
+	// Folders is GET /api/mailboxes/{id}/folders by mailbox ID, paged. A mailbox without an entry answers 404, as
+	// FreeScout does for an unknown mailbox.
+	Folders map[int][]map[string]any
+	Files   map[string][]byte // attachment files by URL path, served whatever the query
 
 	// When BasicAuthUser is set, the fake acts as a proxy that requires these credentials on every request.
 	BasicAuthUser, BasicAuthPassword string
@@ -72,6 +77,34 @@ func New(t testing.TB) *Server {
 			{"id": 12, "firstName": "Ann", "lastName": "Lee", "email": "ann@example.com", "role": "admin", "jobTitle": "Support lead"},
 			{"id": 33, "firstName": "Billing", "lastName": "Team", "email": "billing@example.com", "role": "user", "jobTitle": nil},
 		},
+		Mailboxes: []map[string]any{
+			{"id": 1, "name": "Support", "email": "support@example.com", "createdAt": "2026-01-05T09:00:00Z", "updatedAt": "2026-01-05T09:00:00Z"},
+			{"id": 2, "name": "Billing", "email": "billing@example.com", "createdAt": "2026-01-05T09:00:00Z", "updatedAt": "2026-01-05T09:00:00Z"},
+		},
+		Folders: map[int][]map[string]any{
+			1: {
+				folder(1, "Unassigned", 1, nil, 4, 12),
+				folder(457, "Mine", 20, 7, 0, 0),
+				folder(459, "Mine", 20, 12, 2, 30),
+				folder(458, "Starred", 25, 7, 0, 0),
+				folder(2, "Drafts", 30, nil, 0, 1),
+				folder(3, "Assigned", 40, nil, 9, 340),
+				folder(4, "Closed", 60, nil, 0, 5120),
+				folder(5, "Spam", 80, nil, 0, 17),
+				folder(6, "Deleted", 70, nil, 0, 3),
+				folder(460, "Billing Team", 185, 33, 1, 8),
+			},
+			2: {
+				folder(7, "Unassigned", 1, nil, 1, 2),
+				folder(461, "Mine", 20, 7, 0, 0),
+				folder(462, "Starred", 25, 7, 0, 0),
+				folder(8, "Drafts", 30, nil, 0, 0),
+				folder(9, "Assigned", 40, nil, 0, 4),
+				folder(10, "Closed", 60, nil, 0, 910),
+				folder(11, "Spam", 80, nil, 0, 0),
+				folder(12, "Deleted", 70, nil, 0, 0),
+			},
+		},
 		Files: map[string][]byte{
 			"/storage/attachment/1/2/3/receipt.txt": []byte("Made-up receipt: 1 widget, 10.00 EUR.\n"),
 		},
@@ -84,11 +117,28 @@ func New(t testing.TB) *Server {
 	s.routes.HandleFunc("GET /api/users", func(w http.ResponseWriter, r *http.Request) {
 		writePage(w, r, "users", s.Users)
 	})
+	s.routes.HandleFunc("GET /api/mailboxes", func(w http.ResponseWriter, r *http.Request) {
+		writePage(w, r, "mailboxes", s.Mailboxes)
+	})
+	s.routes.HandleFunc("GET /api/mailboxes/{id}/folders", func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		folders, ok := s.Folders[id]
+		if !ok {
+			writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found", "_embedded": map[string]any{"errors": []any{}}})
+			return
+		}
+		writePage(w, r, "folders", folders)
+	})
 
 	ts := httptest.NewServer(s)
 	t.Cleanup(ts.Close)
 	s.URL = ts.URL
 	return s
+}
+
+// folder returns a folder as FreeScout lists it. userID is nil for a shared folder, else a user's ID.
+func folder(id int, name string, typ int, userID any, active, total int) map[string]any {
+	return map[string]any{"id": id, "name": name, "type": typ, "userId": userID, "totalCount": total, "activeCount": active, "meta": nil}
 }
 
 // Requests returns the requests received so far, oldest first.

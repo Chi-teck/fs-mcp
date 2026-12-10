@@ -1,8 +1,22 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime/debug"
+	"strings"
+	"syscall"
 	"testing"
+	"time"
+
+	"github.com/Chi-teck/fs-mcp/internal/fakeapi"
 )
 
 func TestBuildVersion(t *testing.T) {
@@ -37,6 +51,170 @@ func TestBuildVersion(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := buildVersion(tt.tag, tt.info); got != tt.want {
 				t.Errorf("buildVersion() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestMain runs fs-mcp's main instead of the tests when RUN_MAIN_FOR_TEST is set, so that tests can start fs-mcp as
+// a child process (the variable is the test's own, not one fs-mcp reads).
+func TestMain(m *testing.M) {
+	if os.Getenv("RUN_MAIN_FOR_TEST") != "" {
+		startupLimit = 500 * time.Millisecond
+		main()
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+// runMain returns a command that runs main with exactly env (plus RUN_MAIN_FOR_TEST), so that the shell's FS_MCP_*
+// variables never reach it. The environment has no HOME, so the rule against the home folder is skipped. Stdin is
+// empty and stdout is collected.
+func runMain(stdout *bytes.Buffer, env ...string) *exec.Cmd {
+	cmd := exec.Command(os.Args[0]) // no arguments: main refuses any
+	cmd.Env = append(env, "RUN_MAIN_FOR_TEST=1")
+	// Under go test -cover, a child without GOCOVERDIR prints a warning to stderr at exit.
+	if dir := os.Getenv("GOCOVERDIR"); dir != "" {
+		cmd.Env = append(cmd.Env, "GOCOVERDIR="+dir)
+	}
+	cmd.Stdout = stdout
+	return cmd
+}
+
+func testVersion() string {
+	info, _ := debug.ReadBuildInfo()
+	return buildVersion(version, info)
+}
+
+func TestStartupFailures(t *testing.T) {
+	refused := func() string { // an address nothing listens on
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer l.Close()
+		return "http://" + l.Addr().String()
+	}
+	tests := []struct {
+		name  string
+		setup func(*fakeapi.Server) (url, key string)
+		want  string // the line after "fs-mcp: "; a ... in it stands for any text
+	}{
+		{"global key", func(f *fakeapi.Server) (string, string) {
+			f.Override("GET /api/users/me", fakeapi.Respond(501, `{"message":"Made-up refusal of the Global API Key","_embedded":{"errors":[]}}`))
+			return f.URL, fakeapi.APIKey
+		}, "FS_MCP_API_KEY must be a personal API key, not the Global API Key (501)"},
+		{"wrong key", func(f *fakeapi.Server) (string, string) { return f.URL, "wrong-key-0b3d" },
+			"FreeScout rejected the API key; it may have been deleted or regenerated (401)."},
+		{"proxy", func(f *fakeapi.Server) (string, string) {
+			f.BasicAuthUser, f.BasicAuthPassword = "proxy-user", "proxy-password-8e2a"
+			return f.URL, fakeapi.APIKey
+		}, "The proxy in front of FreeScout refused the request (401); check FS_MCP_BASIC_AUTH_USER and FS_MCP_BASIC_AUTH_PASSWORD."},
+		{"wrong subfolder", func(f *fakeapi.Server) (string, string) { return f.URL + "/freescout", fakeapi.APIKey },
+			"FS_MCP_URL does not lead to the FreeScout API (404): check it, and that the API & Webhooks module is active"},
+		{"server error", func(f *fakeapi.Server) (string, string) {
+			f.Override("GET /api/users/me", fakeapi.Respond(500, "<html><body>Server error</body></html>"))
+			return f.URL, fakeapi.APIKey
+		}, "FreeScout API 500 GET users/me: no details"},
+		{"refused", func(f *fakeapi.Server) (string, string) { return refused(), fakeapi.APIKey },
+			"Cannot reach FreeScout: ...connection refused"},
+		{"no answer", func(f *fakeapi.Server) (string, string) {
+			f.Delay = 5 * time.Second
+			return f.URL, fakeapi.APIKey
+		}, "Cannot reach FreeScout: no answer within 1 s"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := fakeapi.New(t)
+			url, key := tt.setup(fake)
+			fake.Requests() // takes the fake's lock, so that the race detector sees the setup before the child's request
+			var stdout, stderr bytes.Buffer
+			cmd := runMain(&stdout, "FS_MCP_URL="+url, "FS_MCP_API_KEY="+key)
+			cmd.Stderr = &stderr
+			err := cmd.Run()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+				t.Errorf("want exit status 1, got %v", err)
+			}
+			if stdout.Len() != 0 {
+				t.Errorf("stdout holds %d bytes", stdout.Len())
+			}
+			line := stderr.String()
+			if strings.Count(line, "\n") != 1 || !strings.HasSuffix(line, "\n") || !strings.HasPrefix(line, "fs-mcp: ") {
+				t.Fatalf("want one line starting fs-mcp: , got %q", line)
+			}
+			line = strings.TrimSuffix(strings.TrimPrefix(line, "fs-mcp: "), "\n")
+			if prefix, suffix, ok := strings.Cut(tt.want, "..."); ok {
+				if !strings.HasPrefix(line, prefix) || !strings.HasSuffix(line, suffix) {
+					t.Errorf("got %q, want %q", line, tt.want)
+				}
+			} else if line != tt.want {
+				t.Errorf("got %q, want %q", line, tt.want)
+			}
+			if strings.Contains(stderr.String(), key) {
+				t.Error("the line holds the API key")
+			}
+		})
+	}
+}
+
+func TestServeUntilStdinCloses(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := fakeapi.New(t)
+	var stdout, stderr bytes.Buffer
+	cmd := runMain(&stdout, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_ATTACHMENT_DIR="+dir)
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Errorf("want exit status 0, got %v", err)
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("stdout holds %d bytes", stdout.Len())
+	}
+	want := fmt.Sprintf("fs-mcp: started %s as user 7; attachment folder: %s; download folder: off\n", testVersion(), dir)
+	if stderr.String() != want {
+		t.Errorf("stderr:\n%s", stderr.String())
+	}
+}
+
+func TestSignals(t *testing.T) {
+	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+		t.Run(sig.String(), func(t *testing.T) {
+			fake := fakeapi.New(t)
+			stdin, hold, err := os.Pipe() // hold keeps stdin open
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stdin.Close()
+			defer hold.Close()
+			var stdout bytes.Buffer
+			cmd := runMain(&stdout, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey)
+			cmd.Stdin = stdin
+			stderr, err := cmd.StderrPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			// The startup line is printed once signals are caught, so a signal after it ends the server cleanly.
+			reader := bufio.NewReader(stderr)
+			first, err := reader.ReadString('\n')
+			if err != nil || !strings.HasPrefix(first, "fs-mcp: started ") {
+				cmd.Process.Kill()
+				t.Fatalf("first line %q, error %v", first, err)
+			}
+			if err := cmd.Process.Signal(sig); err != nil {
+				t.Fatal(err)
+			}
+			rest, _ := io.ReadAll(reader)
+			if err := cmd.Wait(); err != nil {
+				t.Errorf("want exit status 0, got %v", err)
+			}
+			if len(rest) != 0 || stdout.Len() != 0 {
+				t.Errorf("output after the startup line: stderr %d bytes, stdout %d bytes", len(rest), stdout.Len())
 			}
 		})
 	}

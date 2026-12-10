@@ -2,12 +2,22 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
+	"os/signal"
 	"runtime/debug"
+	"syscall"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Chi-teck/fs-mcp/internal/config"
+	"github.com/Chi-teck/fs-mcp/internal/freescout"
+	"github.com/Chi-teck/fs-mcp/internal/tools"
 )
 
 // version is the release tag, set at build time: go build -ldflags "-X main.version=v1.0.0".
@@ -30,10 +40,58 @@ func main() {
 		os.Exit(2)
 	}
 
-	if _, err := config.Load(os.Getenv); err != nil {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
 		log.Fatal(err) // one line, exit status 1
 	}
-	log.Print("configuration is valid; serving is not built yet")
+	client := freescout.New(cfg, v)
+	me, err := checkKey(client)
+	if err != nil {
+		log.Fatal(err) // one line, exit status 1
+	}
+
+	// Signals are caught before the startup line, so that whoever sees the line can stop the server cleanly. After
+	// the first signal, a second one ends the process at once.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	context.AfterFunc(ctx, stop)
+	log.Printf("started %s as user %d; attachment folder: %s; download folder: %s",
+		v, me.ID, orOff(cfg.AttachmentDir), orOff(cfg.DownloadDir))
+
+	// Run ends when the client closes stdin, or after a signal once the calls in progress have finished.
+	server := tools.NewServer(v, client, me, log.Default())
+	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
+		log.Fatal("serving stopped: ", err) // a line on stdin that is not JSON-RPC, a line over 16 MiB, a failed write
+	}
+}
+
+// orOff returns dir, or "off" for a folder that is not set.
+func orOff(dir string) string {
+	if dir == "" {
+		return "off"
+	}
+	return dir
+}
+
+// startupLimit limits the startup check; tests shorten it.
+var startupLimit = 10 * time.Second
+
+// checkKey calls GET users/me to check the API key and learn the acting user. Its error is the startup failure's
+// line.
+func checkKey(client *freescout.Client) (freescout.User, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), startupLimit)
+	defer cancel()
+	me, err := client.Me(ctx)
+	var e *freescout.Error
+	if errors.As(err, &e) {
+		switch e.Status {
+		case http.StatusNotImplemented: // what the Global API Key gets
+			return me, errors.New("FS_MCP_API_KEY must be a personal API key, not the Global API Key (501)")
+		case http.StatusNotFound:
+			return me, errors.New("FS_MCP_URL does not lead to the FreeScout API (404): check it, and that the API & Webhooks module is active")
+		}
+	}
+	return me, err
 }
 
 // buildVersion returns the version fs-mcp reports, from the first of:

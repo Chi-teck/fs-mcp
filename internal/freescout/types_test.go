@@ -25,8 +25,11 @@ func TestMe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (User{ID: 7, FirstName: "Alex", LastName: "Rivera"}); me != want {
-		t.Errorf("got %+v, want %+v", me, want)
+	if me.ID != 7 || me.FirstName != "Alex" || me.LastName != "Rivera" || me.Email != "alex@example.com" || me.Role != "user" {
+		t.Errorf("got %+v", me)
+	}
+	if me.JobTitle == nil || *me.JobTitle != "Support agent" || me.Available == nil || !*me.Available {
+		t.Errorf("job title or availability missing or wrong: %+v", me)
 	}
 
 	fake = fakeapi.New(t)

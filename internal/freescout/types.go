@@ -10,11 +10,31 @@ import (
 )
 
 // User is a FreeScout user as users/me and the users list return it. first_name and last_name are NOT NULL in
-// FreeScout's users table, so they are strings.
+// FreeScout's users table, so they are strings; an unset one is "".
 type User struct {
-	ID        int    `json:"id"`
-	FirstName string `json:"firstName"`
-	LastName  string `json:"lastName"`
+	ID        int     `json:"id"`
+	FirstName string  `json:"firstName"`
+	LastName  string  `json:"lastName"`
+	Email     string  `json:"email"`
+	Role      string  `json:"role"`      // "admin" or "user"
+	JobTitle  *string `json:"jobTitle"`  // null or "" when not set
+	Available *bool   `json:"available"` // false while away (Out of Office module)
+}
+
+// Mailbox is a mailbox as the mailboxes list returns it.
+type Mailbox struct {
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// Folder is a mailbox folder as the folders list returns it.
+type Folder struct {
+	ID          int    `json:"id"`
+	Name        string `json:"name"`   // from the folder's type, in the instance's language
+	UserID      *int   `json:"userId"` // null for a shared folder; a user's or a team's ID for a personal one
+	ActiveCount int    `json:"activeCount"`
+	TotalCount  int    `json:"totalCount"`
 }
 
 // Page is the paging part of a list: the fields fs-mcp uses. (The API also sends size and number, the page
