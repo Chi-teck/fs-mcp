@@ -12,8 +12,14 @@ import (
 // run calls the tool on a new server over fake and returns its text and isError.
 func run(t *testing.T, fake *fakeapi.Server, tool string) (string, bool) {
 	t.Helper()
+	return runArgs(t, fake, tool, nil)
+}
+
+// runArgs is run with arguments.
+func runArgs(t *testing.T, fake *fakeapi.Server, tool string, args map[string]any) (string, bool) {
+	t.Helper()
 	server, _, _ := newServer(t, newClient(fake))
-	return call(t, connect(t, server), tool, nil)
+	return call(t, connect(t, server), tool, args)
 }
 
 // requests returns what fake got as "<method> <path>?<query>"; the client sorts the query's keys.

@@ -3,7 +3,10 @@ package tools
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"log"
+	"maps"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -15,6 +18,13 @@ import (
 	"github.com/Chi-teck/fs-mcp/internal/fakeapi"
 	"github.com/Chi-teck/fs-mcp/internal/freescout"
 )
+
+// TestMain runs the package's tests in a zone three hours east of UTC, so that every time the tools show or send is
+// converted. time.Local is set before any test starts; setting TZ would not work, since Go reads it only once.
+func TestMain(m *testing.M) {
+	time.Local = time.FixedZone("UTC+3", 3*60*60)
+	os.Exit(m.Run())
+}
 
 // newClient returns a client for fake. Tests that need a shorter limit set its Timeout before the first call.
 func newClient(fake *fakeapi.Server) *freescout.Client {
@@ -91,13 +101,44 @@ func TestInitialize(t *testing.T) {
 	}
 }
 
-// Later tool tasks add their rows.
+// toolTable has a row per tool. args holds each argument's property schema as json.Marshal writes it, without its
+// description; required is the root schema's list of required arguments as JSON, "" when there is none. Later tool
+// tasks add their rows.
 var toolTable = []struct {
 	name, title                                  string
 	readOnly, destructive, idempotent, openWorld bool
+	args                                         map[string]string
+	required                                     string
 }{
-	{"list_mailboxes", "List mailboxes", true, false, true, false},
-	{"list_users", "List users", true, false, true, false},
+	{"list_mailboxes", "List mailboxes", true, false, true, false, nil, ""},
+	{"list_users", "List users", true, false, true, false, nil, ""},
+	{"search_conversations", "Search conversations", true, false, true, false, map[string]string{
+		"mailbox_id":     `{"minimum":1,"type":["null","integer"]}`,
+		"folder_id":      `{"minimum":1,"type":["null","integer"]}`,
+		"status":         `{"items":{"enum":["active","pending","closed","spam"],"type":"string"},"maxItems":4,"minItems":1,"type":["null","array"]}`,
+		"assignee":       `{"pattern":"^(me|nobody|[1-9][0-9]{0,9})$","type":["null","string"]}`,
+		"customer_id":    `{"minimum":1,"type":["null","integer"]}`,
+		"customer_email": `{"maxLength":254,"minLength":3,"type":["null","string"]}`,
+		"customer_phone": `{"maxLength":30,"minLength":3,"type":["null","string"]}`,
+		"tag":            `{"maxLength":100,"minLength":1,"type":["null","string"]}`,
+		"subject":        `{"maxLength":200,"minLength":1,"type":["null","string"]}`,
+		"created_since":  `{"type":["null","string"]}`,
+		"updated_since":  `{"type":["null","string"]}`,
+		"sort":           `{"enum":["updated","newest","oldest"],"type":["null","string"]}`,
+		"page":           `{"maximum":10000,"minimum":1,"type":["null","integer"]}`,
+		"limit":          `{"maximum":100,"minimum":1,"type":["null","integer"]}`,
+	}, ""},
+	{"search_customers", "Search customers", true, false, true, false, map[string]string{
+		"email":      `{"maxLength":254,"minLength":3,"type":["null","string"]}`,
+		"phone":      `{"maxLength":30,"minLength":3,"type":["null","string"]}`,
+		"first_name": `{"maxLength":100,"minLength":1,"type":["null","string"]}`,
+		"last_name":  `{"maxLength":100,"minLength":1,"type":["null","string"]}`,
+		"page":       `{"maximum":10000,"minimum":1,"type":["null","integer"]}`,
+		"limit":      `{"maximum":100,"minimum":1,"type":["null","integer"]}`,
+	}, ""},
+	{"get_customer", "Show customer", true, false, true, false, map[string]string{
+		"customer_id": `{"minimum":1,"type":"integer"}`,
+	}, `["customer_id"]`},
 }
 
 func TestToolsList(t *testing.T) {
@@ -128,21 +169,59 @@ func TestToolsList(t *testing.T) {
 			a.OpenWorldHint == nil || *a.OpenWorldHint != want.openWorld {
 			t.Errorf("tool %s: %+v, annotations %+v", want.name, tool, a)
 		}
-		// Tools without arguments refuse any argument.
+
+		// The schema refuses unknown arguments, requires what the row says, and holds no default.
 		schema, _ := tool.InputSchema.(map[string]any)
-		if _, hasProperties := schema["properties"]; schema["type"] != "object" || schema["additionalProperties"] != false || hasProperties {
+		if schema["type"] != "object" || schema["additionalProperties"] != false {
 			t.Errorf("tool %s: input schema %v", want.name, tool.InputSchema)
 		}
+		if _, ok := schema["default"]; ok {
+			t.Errorf("tool %s: the schema has a default", want.name)
+		}
+		required := ""
+		if r, ok := schema["required"]; ok {
+			required = mustMarshal(t, r)
+		}
+		if required != want.required {
+			t.Errorf("tool %s: required %s, want %s", want.name, required, want.required)
+		}
+		properties, _ := schema["properties"].(map[string]any)
+		if len(properties) != len(want.args) {
+			t.Errorf("tool %s: %d arguments, want %d", want.name, len(properties), len(want.args))
+		}
+		for name, wantSchema := range want.args {
+			p, _ := properties[name].(map[string]any)
+			if d, _ := p["description"].(string); d == "" {
+				t.Errorf("tool %s, argument %s: no description", want.name, name)
+			}
+			p = maps.Clone(p)
+			delete(p, "description")
+			if got := mustMarshal(t, p); got != wantSchema {
+				t.Errorf("tool %s, argument %s: schema %s, want %s", want.name, name, got, wantSchema)
+			}
+		}
+
 		if _, isError := call(t, cs, want.name, map[string]any{"x": 1}); !isError {
-			t.Errorf("tool %s: an argument was accepted", want.name)
+			t.Errorf("tool %s: an unknown argument was accepted", want.name)
 		}
-		if _, isError := call(t, cs, want.name, map[string]any{}); isError {
-			t.Errorf("tool %s: empty arguments failed", want.name)
-		}
-		if _, isError := call(t, cs, want.name, nil); isError {
-			t.Errorf("tool %s: no arguments failed", want.name)
+		if want.args == nil { // tools without arguments take none, and also an empty object
+			if _, isError := call(t, cs, want.name, map[string]any{}); isError {
+				t.Errorf("tool %s: empty arguments failed", want.name)
+			}
+			if _, isError := call(t, cs, want.name, nil); isError {
+				t.Errorf("tool %s: no arguments failed", want.name)
+			}
 		}
 	}
+}
+
+func mustMarshal(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 func TestPanic(t *testing.T) {

@@ -37,6 +37,76 @@ type Folder struct {
 	TotalCount  int    `json:"totalCount"`
 }
 
+// Person is a user or a customer as the API embeds one in another entity, such as a conversation's customer or
+// assignee. A name or email the API sends as null decodes as "", which the tools leave out like an empty one.
+type Person struct {
+	ID        int    `json:"id"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Email     string `json:"email"`
+}
+
+// Conversation is a conversation as the conversations list returns it with embed=tags: the fields the tools show.
+// Strings the API sends as null decode as "".
+type Conversation struct {
+	ID           int     `json:"id"`
+	Number       *int    `json:"number"` // the number FreeScout shows: the ID, unless the instance sets APP_CUSTOM_NUMBER
+	Subject      string  `json:"subject"`
+	Status       string  `json:"status"` // active, pending, closed or spam
+	State        string  `json:"state"`  // published, draft or deleted
+	MailboxID    int     `json:"mailboxId"`
+	Customer     *Person `json:"customer"` // null for a new conversation's draft
+	Assignee     *Person `json:"assignee"` // null when unassigned
+	CreatedAt    string  `json:"createdAt"`
+	UpdatedAt    string  `json:"updatedAt"`
+	ThreadsCount int     `json:"threadsCount"`
+	Preview      string  `json:"preview"`
+	Embedded     struct {
+		Tags []Tag `json:"tags"` // only with embed=tags
+	} `json:"_embedded"`
+}
+
+// Tag is a conversation's tag.
+type Tag struct {
+	Name string `json:"name"`
+}
+
+// Customer is a customer's profile, as GET customers/{id} and the customers list return it. Strings the API sends
+// as null decode as "".
+type Customer struct {
+	ID        int    `json:"id"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Company   string `json:"company"`
+	JobTitle  string `json:"jobTitle"`
+	Notes     string `json:"notes"`
+	CreatedAt string `json:"createdAt"`
+	UpdatedAt string `json:"updatedAt"`
+	Embedded  struct {
+		Emails         []Contact `json:"emails"`
+		Phones         []Contact `json:"phones"`
+		Websites       []Contact `json:"websites"`
+		SocialProfiles []Contact `json:"social_profiles"`
+		Address        Address   `json:"address"`
+	} `json:"_embedded"`
+}
+
+// Contact is one of a customer's emails, phones, websites or social profiles. Websites have no type; an email's type
+// may be "".
+type Contact struct {
+	Value string `json:"value"`
+	Type  string `json:"type"`
+}
+
+// Address is a customer's postal address; each part may be null.
+type Address struct {
+	Address string `json:"address"`
+	City    string `json:"city"`
+	State   string `json:"state"`
+	Zip     string `json:"zip"`
+	Country string `json:"country"`
+}
+
 // Page is the paging part of a list: the fields fs-mcp uses. (The API also sends size and number, the page
 // asked for; callers know both.)
 type Page struct {

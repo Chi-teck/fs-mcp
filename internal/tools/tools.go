@@ -49,6 +49,27 @@ func NewServer(version string, client *freescout.Client, me freescout.User, logg
 		InputSchema: schemaFor[struct{}](),
 		Annotations: annotations("List users", true, false, true, false),
 	}, h.listUsers)
+	addTool(server, logger, &mcp.Tool{
+		Name:        "search_conversations",
+		Title:       "Search conversations",
+		Description: searchConversationsDescription,
+		InputSchema: searchConversationsSchema(),
+		Annotations: annotations("Search conversations", true, false, true, false),
+	}, h.searchConversations)
+	addTool(server, logger, &mcp.Tool{
+		Name:        "search_customers",
+		Title:       "Search customers",
+		Description: searchCustomersDescription,
+		InputSchema: searchCustomersSchema(),
+		Annotations: annotations("Search customers", true, false, true, false),
+	}, h.searchCustomers)
+	addTool(server, logger, &mcp.Tool{
+		Name:        "get_customer",
+		Title:       "Show customer",
+		Description: getCustomerDescription,
+		InputSchema: getCustomerSchema(),
+		Annotations: annotations("Show customer", true, false, true, false),
+	}, h.getCustomer)
 	return server
 }
 

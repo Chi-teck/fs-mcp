@@ -40,7 +40,13 @@ type Server struct {
 	// Folders is GET /api/mailboxes/{id}/folders by mailbox ID, paged. A mailbox without an entry answers 404, as
 	// FreeScout does for an unknown mailbox.
 	Folders map[int][]map[string]any
-	Files   map[string][]byte // attachment files by URL path, served whatever the query
+	// Conversations is GET /api/conversations, paged under "conversations"; its filters, sort and embed are
+	// recorded, not applied.
+	Conversations []map[string]any
+	// Customers is GET /api/customers, paged under "customers" (filters recorded, not applied), and
+	// GET /api/customers/{id}, found by its "id", which must be an int. Another ID answers 404, as FreeScout does.
+	Customers []map[string]any
+	Files     map[string][]byte // attachment files by URL path, served whatever the query
 
 	// When BasicAuthUser is set, the fake acts as a proxy that requires these credentials on every request.
 	BasicAuthUser, BasicAuthPassword string
@@ -105,6 +111,60 @@ func New(t testing.TB) *Server {
 				folder(12, "Deleted", 70, nil, 0, 0),
 			},
 		},
+		Conversations: []map[string]any{
+			{
+				"id": 1042, "number": 1042, "threadsCount": 4, "type": "email", "folderId": 1,
+				"status": "pending", "state": "published", "priority": map[string]any{"id": 2, "name": "Normal"},
+				"subject":   "Refund for order 1234",
+				"preview":   "Hello,\n\nCould you please refund my recent payment?  I was charged twice for order 1234 — once on 8 December and again on 9 December, 49,90 € each, so my bank shows two payments.\r\nThank you, Jane",
+				"mailboxId": 1,
+				"assignee":  nil,
+				"createdBy": person("customer", 345, "Jane", "Doe", "jane@example.com"),
+				"createdAt": "2026-12-08T07:00:00Z", "updatedAt": "2026-12-09T13:05:00Z",
+				"closedBy": nil, "closedByUser": nil, "closedAt": nil, "userUpdatedAt": "2026-12-09T13:05:00Z",
+				"customerWaitingSince": map[string]any{"time": "2026-12-09T10:00:00Z", "friendly": "3 hours ago", "latestReplyFrom": "customer"},
+				"source":               map[string]any{"type": "email", "via": "customer"},
+				"cc":                   []any{"fox@example.com"},
+				"bcc":                  []any{},
+				"customer":             person("customer", 345, "Jane", "Doe", "jane@example.com"),
+				"_embedded": map[string]any{"threads": []any{}, "tags": []any{
+					map[string]any{"id": 57, "name": "refund"}, map[string]any{"id": 39, "name": "vip"},
+				}},
+			},
+			{
+				"id": 1017, "number": 1017, "threadsCount": 3, "type": "email", "folderId": 4,
+				"status": "closed", "state": "published", "priority": map[string]any{"id": 2, "name": "Normal"},
+				"subject":   "Cannot log in",
+				"preview":   "The login page says my password is wrong, but I reset it yesterday.",
+				"mailboxId": 1,
+				"assignee":  person("user", 12, "Ann", "Lee", "ann@example.com"),
+				"createdBy": person("customer", 345, "Jane", "Doe", "jane@example.com"),
+				"createdAt": "2026-11-29T06:15:00Z", "updatedAt": "2026-11-30T09:00:00Z",
+				"closedBy": 12, "closedByUser": person("user", 12, "Ann", "Lee", "ann@example.com"),
+				"closedAt": "2026-11-30T09:00:00Z", "userUpdatedAt": "2026-11-30T09:00:00Z",
+				"customerWaitingSince": map[string]any{"time": "2026-11-29T06:15:00Z", "friendly": "11 days ago", "latestReplyFrom": "user"},
+				"source":               map[string]any{"type": "email", "via": "customer"},
+				"cc":                   []any{},
+				"bcc":                  []any{},
+				"customer":             person("customer", 345, "Jane", "Doe", "jane@example.com"),
+				"_embedded":            map[string]any{"threads": []any{}, "tags": []any{}},
+			},
+		},
+		Customers: []map[string]any{{
+			"id": 345, "firstName": "Jane", "lastName": "Doe", "jobTitle": "Office manager", "company": "Example Inc",
+			"photoType": "unknown", "photoUrl": "", "notes": "Prefers email.",
+			"createdAt": "2025-03-01T06:00:00Z", "updatedAt": "2026-12-08T07:00:00Z",
+			"_embedded": map[string]any{
+				"emails": []any{
+					map[string]any{"id": 1, "value": "jane@example.com", "type": "work"},
+					map[string]any{"id": 2, "value": "jane.doe@example.org", "type": "home"},
+				},
+				"phones":          []any{map[string]any{"id": 0, "value": "+1 555 0100", "type": "mobile"}},
+				"social_profiles": []any{map[string]any{"id": 0, "value": "@janedoe", "type": "twitter"}},
+				"websites":        []any{map[string]any{"id": 0, "value": "https://example.org"}},
+				"address":         map[string]any{"city": "Springfield", "state": nil, "zip": "12345", "country": "US", "address": "1 Main St"},
+			},
+		}},
 		Files: map[string][]byte{
 			"/storage/attachment/1/2/3/receipt.txt": []byte("Made-up receipt: 1 widget, 10.00 EUR.\n"),
 		},
@@ -124,10 +184,26 @@ func New(t testing.TB) *Server {
 		id, _ := strconv.Atoi(r.PathValue("id"))
 		folders, ok := s.Folders[id]
 		if !ok {
-			writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found", "_embedded": map[string]any{"errors": []any{}}})
+			writeNotFound(w)
 			return
 		}
 		writePage(w, r, "folders", folders)
+	})
+	s.routes.HandleFunc("GET /api/conversations", func(w http.ResponseWriter, r *http.Request) {
+		writePage(w, r, "conversations", s.Conversations)
+	})
+	s.routes.HandleFunc("GET /api/customers", func(w http.ResponseWriter, r *http.Request) {
+		writePage(w, r, "customers", s.Customers)
+	})
+	s.routes.HandleFunc("GET /api/customers/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		for _, c := range s.Customers {
+			if c["id"] == id {
+				writeJSON(w, http.StatusOK, c)
+				return
+			}
+		}
+		writeNotFound(w)
 	})
 
 	ts := httptest.NewServer(s)
@@ -139,6 +215,15 @@ func New(t testing.TB) *Server {
 // folder returns a folder as FreeScout lists it. userID is nil for a shared folder, else a user's ID.
 func folder(id int, name string, typ int, userID any, active, total int) map[string]any {
 	return map[string]any{"id": id, "name": name, "type": typ, "userId": userID, "totalCount": total, "activeCount": active, "meta": nil}
+}
+
+// person returns a user or a customer as FreeScout embeds one in a conversation; kind is "user" or "customer".
+func person(kind string, id int, first, last, email string) map[string]any {
+	p := map[string]any{"id": id, "type": kind, "firstName": first, "lastName": last, "photoUrl": "", "email": email}
+	if kind == "user" {
+		p["available"] = true
+	}
+	return p
 }
 
 // Requests returns the requests received so far, oldest first.
@@ -229,6 +314,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v)
+}
+
+// writeNotFound answers 404 as FreeScout does for an unknown mailbox or customer.
+func writeNotFound(w http.ResponseWriter) {
+	writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found", "_embedded": map[string]any{"errors": []any{}}})
 }
 
 // writePage answers with one page of items, as FreeScout pages a list: pageSize is 50 and page is 1 when missing or
