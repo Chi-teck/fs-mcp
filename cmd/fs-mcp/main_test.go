@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -217,5 +218,109 @@ func TestSignals(t *testing.T) {
 				t.Errorf("output after the startup line: stderr %d bytes, stdout %d bytes", len(rest), stdout.Len())
 			}
 		})
+	}
+}
+
+// TestDownloadThroughMain runs the server with a download folder set through a symlink and saves an attachment over
+// stdio, as a client would.
+func TestDownloadThroughMain(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Fatal(err)
+	}
+	fake := fakeapi.New(t)
+	cmd := runMain(nil, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_DOWNLOAD_DIR="+link)
+	cmd.Stdout = nil // read through a pipe
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	io.WriteString(stdin, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`+"\n"+
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n"+
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"download_attachment","arguments":{"conversation_id":1042,"attachment_id":71}}}`+"\n")
+
+	var answer struct {
+		ID     int `json:"id"`
+		Result struct {
+			IsError bool `json:"isError"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"result"`
+	}
+	reader := bufio.NewReader(stdout)
+	for answer.ID != 2 {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			cmd.Process.Kill()
+			t.Fatalf("no answer to the call: %v", err)
+		}
+		if err := json.Unmarshal([]byte(line), &answer); err != nil {
+			cmd.Process.Kill()
+			t.Fatalf("stdout holds a line that is not JSON: %v", err)
+		}
+	}
+	stdin.Close()
+	io.Copy(io.Discard, reader)
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("want exit status 0, got %v", err)
+	}
+
+	saved := filepath.Join(dir, "1042", "71-receipt.txt")
+	if len(answer.Result.Content) != 1 || answer.Result.IsError || !strings.HasSuffix(answer.Result.Content[0].Text, "\nSaved to: "+saved) {
+		t.Errorf("the answer: %+v", answer.Result)
+	}
+	if data, err := os.ReadFile(saved); err != nil || !bytes.Contains(data, []byte("Made-up receipt")) {
+		t.Errorf("the saved file: %q, %v", data, err)
+	}
+	if want := "download folder: " + dir + "\n"; !strings.Contains(stderr.String(), want) || strings.Contains(stderr.String(), "token") {
+		t.Errorf("stderr:\n%s", stderr.String())
+	}
+}
+
+// TestDownloadFolderCannotBeOpened starts the server with a download folder that passes validation but that
+// os.OpenRoot cannot open, as a folder without read permission is.
+func TestDownloadFolderCannotBeOpened(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root opens any folder")
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o700) }) // so that the temporary folder can be removed
+
+	fake := fakeapi.New(t)
+	var stdout, stderr bytes.Buffer
+	cmd := runMain(&stdout, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_DOWNLOAD_DIR="+dir)
+	cmd.Stderr = &stderr
+	var exit *exec.ExitError
+	if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
+		t.Errorf("want exit status 1, got %v", err)
+	}
+	if want := "fs-mcp: FS_MCP_DOWNLOAD_DIR cannot be opened: open " + dir + ": permission denied\n"; stderr.String() != want {
+		t.Errorf("stderr: %q", stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("stdout holds %d bytes", stdout.Len())
+	}
+	if got := fake.Requests(); len(got) != 0 {
+		t.Errorf("%d requests reached the fake", len(got))
 	}
 }

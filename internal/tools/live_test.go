@@ -1,10 +1,16 @@
 package tools
 
 import (
+	"bytes"
+	"encoding/base64"
 	"io"
 	"log"
+	"mime"
+	"mime/multipart"
+	"net/mail"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -31,12 +37,18 @@ func liveClient(t *testing.T) *freescout.Client {
 // skips the test when the instance's variables are unset.
 func liveServer(t *testing.T) (*mcp.ClientSession, freescout.User) {
 	t.Helper()
+	return liveServerWithDownloads(t, nil)
+}
+
+// liveServerWithDownloads is liveServer with the download folder's handle; nil turns downloading off.
+func liveServerWithDownloads(t *testing.T, downloads *os.Root) (*mcp.ClientSession, freescout.User) {
+	t.Helper()
 	client := liveClient(t)
 	me, err := client.Me(t.Context())
 	if err != nil {
 		t.Fatal(err) // the client's sentences hold no names or addresses
 	}
-	return connect(t, NewServer("test", client, me, log.New(io.Discard, "", 0))), me
+	return connect(t, NewServer("test", client, me, downloads, log.New(io.Discard, "", 0))), me
 }
 
 var recordLine = regexp.MustCompile(`^(---|[A-Z][A-Za-z ]*: .*)$`)
@@ -248,16 +260,15 @@ func TestLiveGetCustomer(t *testing.T) {
 // readFixtureCustomer is the sender of testdata/read-conversation.eml, the conversation TestLiveGetConversation reads.
 const readFixtureCustomer = "fs-mcp-read-test@example.com"
 
-// TestLiveGetConversation reads the conversation of testdata/read-conversation.eml on the test instance, by ID and by
-// number, and checks the structure of the answer; it prints nothing from the instance.
-func TestLiveGetConversation(t *testing.T) {
-	cs, _ := liveServer(t)
+// readFixture finds the conversation of testdata/read-conversation.eml on the test instance and returns its ID and
+// its number; it fails, naming the command that creates the conversation, when the instance has none.
+func readFixture(t *testing.T, cs *mcp.ClientSession) (id, number string) {
+	t.Helper()
 	found := liveCall(t, cs, "search_conversations", map[string]any{"customer_email": readFixtureCustomer, "limit": 1}, true)
 	if found == "No conversations found." {
 		t.Fatalf("the test instance has no conversation from %s: deliver internal/tools/testdata/read-conversation.eml to it, "+
 			"for example with: task inject-email -- 1 < internal/tools/testdata/read-conversation.eml", readFixtureCustomer)
 	}
-	var id, number string
 	for _, l := range strings.Split(found, "\n") {
 		if v, ok := strings.CutPrefix(l, "ID: "); ok && id == "" {
 			id = v
@@ -269,6 +280,14 @@ func TestLiveGetConversation(t *testing.T) {
 	if number == "" {
 		number = id
 	}
+	return id, number
+}
+
+// TestLiveGetConversation reads the conversation of testdata/read-conversation.eml on the test instance, by ID and by
+// number, and checks the structure of the answer; it prints nothing from the instance.
+func TestLiveGetConversation(t *testing.T) {
+	cs, _ := liveServer(t)
+	id, number := readFixture(t, cs)
 	idArg, _ := strconv.Atoi(id)
 	numberArg, _ := strconv.Atoi(number)
 
@@ -345,4 +364,97 @@ func TestLiveGetConversation(t *testing.T) {
 	if urls == 0 {
 		t.Error("the conversation has no attachment with a fileUrl")
 	}
+}
+
+// fixtureAttachment returns the bytes of the attachment named name in testdata/read-conversation.eml.
+func fixtureAttachment(t *testing.T, name string) []byte {
+	t.Helper()
+	f, err := os.Open("testdata/read-conversation.eml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	msg, err := mail.ReadMessage(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := multipart.NewReader(msg.Body, params["boundary"])
+	for {
+		part, err := parts.NextPart()
+		if err != nil {
+			t.Fatalf("the fixture has no attachment %s: %v", name, err)
+		}
+		if part.FileName() != name {
+			continue
+		}
+		encoded, err := io.ReadAll(part)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(string(encoded)), ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+}
+
+// TestLiveDownloadAttachment saves the attachment of testdata/read-conversation.eml from the test instance into a
+// temporary folder, and checks the output's structure, the saved bytes and the modes; it prints nothing from the
+// instance.
+func TestLiveDownloadAttachment(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { root.Close() })
+	cs, _ := liveServerWithDownloads(t, root)
+	id, _ := readFixture(t, cs)
+	idArg, _ := strconv.Atoi(id)
+
+	conversation := liveCall(t, cs, "get_conversation", map[string]any{"conversation_id": idArg}, false)
+	var attachment string
+	attachmentLine := regexp.MustCompile(`^Attachment: receipt\.txt \(ID: ([1-9][0-9]*), `)
+	for _, l := range strings.Split(conversation, "\n") {
+		if m := attachmentLine.FindStringSubmatch(l); m != nil {
+			attachment = m[1]
+		}
+	}
+	if attachment == "" {
+		t.Fatal("the conversation lists no attachment receipt.txt")
+	}
+	attachmentArg, _ := strconv.Atoi(attachment)
+
+	want := fixtureAttachment(t, "receipt.txt")
+	text := liveCall(t, cs, "download_attachment", map[string]any{"conversation_id": idArg, "attachment_id": attachmentArg}, false)
+	saved := dir + "/" + id + "/" + attachment + "-receipt.txt"
+	lines := strings.Split(text, "\n")
+	patterns := []string{
+		"^ID: " + attachment + "$", `^File name: receipt\.txt$`, `^MIME type: text/plain$`, "^Size: " + regexp.QuoteMeta(sizeText(int64(len(want)))) + "$",
+		"^Thread: [1-9][0-9]*$", "^Conversation: " + id + "$", "^Saved to: " + regexp.QuoteMeta(saved) + "$",
+	}
+	if len(lines) != len(patterns) {
+		t.Fatalf("%d lines, want %d", len(lines), len(patterns))
+	}
+	for i, p := range patterns {
+		if !regexp.MustCompile(p).MatchString(lines[i]) {
+			t.Errorf("line %d does not match %s", i+1, p)
+		}
+	}
+	if strings.Contains(text, "token") || strings.Contains(text, "?id=") {
+		t.Error("the output holds a part of a file URL")
+	}
+	if !bytes.Equal(mustRead(t, saved), want) {
+		t.Error("the saved bytes differ from the attachment in the .eml")
+	}
+	mustMode(t, filepath.Dir(saved), 0o700)
+	mustMode(t, saved, 0o600)
 }

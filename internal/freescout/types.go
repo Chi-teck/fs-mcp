@@ -99,10 +99,13 @@ type Thread struct {
 	} `json:"_embedded"`
 }
 
-// Attachment is a thread's attachment. Its fileUrl, which downloads the file without a key, is left out on purpose.
+// Attachment is a thread's attachment.
 type Attachment struct {
 	ID       int    `json:"id"`
-	FileName string `json:"fileName"`
+	FileName string `json:"fileName"` // as the sender named it
+	// FileURL downloads the file without a session or an API key (its query carries a token): it never goes into a
+	// tool result, an error or a log line.
+	FileURL  string `json:"fileUrl"`
 	MimeType string `json:"mimeType"`
 	Size     *int64 `json:"size"` // bytes; null when FreeScout did not record it
 }

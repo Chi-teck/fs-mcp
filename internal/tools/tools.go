@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -27,14 +28,15 @@ const instructions = "Tools for customer support in the FreeScout help desk. You
 
 // NewServer returns fs-mcp's MCP server, named fs-mcp with version, with every tool added. It offers tools only
 // and restricts none: limits come from the API key's permissions and the client's per-tool permissions. me is the
-// acting user, the API key's owner; every call is logged to logger.
-func NewServer(version string, client *freescout.Client, me freescout.User, logger *log.Logger) *mcp.Server {
+// acting user, the API key's owner; downloads is the download folder's handle, nil when downloading is off. Every
+// call is logged to logger.
+func NewServer(version string, client *freescout.Client, me freescout.User, downloads *os.Root, logger *log.Logger) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "fs-mcp", Version: version}, &mcp.ServerOptions{
 		Instructions: instructions,
 		// Tools only: no logging capability, which the SDK offers by default, and a tool list that never changes.
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 	})
-	h := &handlers{client: client, me: me}
+	h := &handlers{client: client, me: me, downloads: downloads}
 	addTool(server, logger, &mcp.Tool{
 		Name:        "list_mailboxes",
 		Title:       "List mailboxes",
@@ -64,6 +66,13 @@ func NewServer(version string, client *freescout.Client, me freescout.User, logg
 		Annotations: annotations("Read conversation", true, false, true, false),
 	}, h.getConversation)
 	addTool(server, logger, &mcp.Tool{
+		Name:        "download_attachment",
+		Title:       "Download attachment",
+		Description: downloadAttachmentDescription(downloads),
+		InputSchema: downloadAttachmentSchema(),
+		Annotations: annotations("Download attachment", false, false, true, false),
+	}, h.downloadAttachment)
+	addTool(server, logger, &mcp.Tool{
 		Name:        "search_customers",
 		Title:       "Search customers",
 		Description: searchCustomersDescription,
@@ -82,8 +91,9 @@ func NewServer(version string, client *freescout.Client, me freescout.User, logg
 
 // handlers holds what the tool handlers share. The acting user is learned at startup and kept for the process.
 type handlers struct {
-	client *freescout.Client
-	me     freescout.User
+	client    *freescout.Client
+	me        freescout.User
+	downloads *os.Root // the download folder; nil when downloading is off
 }
 
 // annotations sets every hint, so that no client falls back to MCP's defaults: an unset destructiveHint and an
