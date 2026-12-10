@@ -224,6 +224,18 @@ func TestURL(t *testing.T) {
 	}
 }
 
+func TestWebURL(t *testing.T) {
+	for _, tt := range []struct{ base, want string }{
+		{"https://help.example.com", "https://help.example.com/conversation/1042"},
+		{"https://help.example.com/help", "https://help.example.com/help/conversation/1042"},
+	} {
+		c := New(config.Config{URL: tt.base, APIKey: "key"}, version)
+		if got := c.WebURL("conversation/1042"); got != tt.want {
+			t.Errorf("%s: got %s, want %s", tt.base, got, tt.want)
+		}
+	}
+}
+
 func TestDownloadOrigin(t *testing.T) {
 	fake, trap := fakeapi.New(t), fakeapi.New(t)
 	ctx := t.Context()

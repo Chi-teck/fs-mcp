@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -260,22 +261,34 @@ func TestLiveGetCustomer(t *testing.T) {
 // readFixtureCustomer is the sender of testdata/read-conversation.eml, the conversation TestLiveGetConversation reads.
 const readFixtureCustomer = "fs-mcp-read-test@example.com"
 
-// readFixture finds the conversation of testdata/read-conversation.eml on the test instance and returns its ID and
-// its number; it fails, naming the command that creates the conversation, when the instance has none.
-func readFixture(t *testing.T, cs *mcp.ClientSession) (id, number string) {
+// findFixture finds the conversation of customer's fixture file in testdata on the test instance and returns its ID and
+// its number; it fails, naming the command that creates the conversation, when the instance has none. The record
+// found must carry the customer's address, so that a search that ignored its filter can never lead a test to another
+// conversation.
+func findFixture(t *testing.T, cs *mcp.ClientSession, customer, file string) (id, number string) {
 	t.Helper()
-	found := liveCall(t, cs, "search_conversations", map[string]any{"customer_email": readFixtureCustomer, "limit": 1}, true)
+	found := liveCall(t, cs, "search_conversations", map[string]any{"customer_email": customer, "limit": 1}, true)
 	if found == "No conversations found." {
-		t.Fatalf("the test instance has no conversation from %s: deliver internal/tools/testdata/read-conversation.eml to it, "+
-			"for example with: task inject-email -- 1 < internal/tools/testdata/read-conversation.eml", readFixtureCustomer)
+		t.Fatalf("the test instance has no conversation from %s: deliver internal/tools/testdata/%s to it, "+
+			"for example with: task inject-email -- 1 < internal/tools/testdata/%s", customer, file, file)
 	}
-	for _, l := range strings.Split(found, "\n") {
+	// Only the first record counts, so that its ID, its number and its customer belong to one conversation.
+	_, record, _ := strings.Cut(found, "\n---\n")
+	record, _, _ = strings.Cut(record, "\n---\n")
+	var carriesCustomer bool
+	for _, l := range strings.Split(record, "\n") {
 		if v, ok := strings.CutPrefix(l, "ID: "); ok && id == "" {
 			id = v
 		}
 		if v, ok := strings.CutPrefix(l, "Number: "); ok && number == "" {
 			number = v
 		}
+		if m := customerLine.FindStringSubmatch(l); m != nil && strings.EqualFold(m[1], customer) {
+			carriesCustomer = true
+		}
+	}
+	if !carriesCustomer {
+		t.Fatalf("the conversation found is not the fixture's of %s", customer)
 	}
 	if number == "" {
 		number = id
@@ -287,7 +300,7 @@ func readFixture(t *testing.T, cs *mcp.ClientSession) (id, number string) {
 // number, and checks the structure of the answer; it prints nothing from the instance.
 func TestLiveGetConversation(t *testing.T) {
 	cs, _ := liveServer(t)
-	id, number := readFixture(t, cs)
+	id, number := findFixture(t, cs, readFixtureCustomer, "read-conversation.eml")
 	idArg, _ := strconv.Atoi(id)
 	numberArg, _ := strconv.Atoi(number)
 
@@ -417,7 +430,7 @@ func TestLiveDownloadAttachment(t *testing.T) {
 	}
 	t.Cleanup(func() { root.Close() })
 	cs, _ := liveServerWithDownloads(t, root)
-	id, _ := readFixture(t, cs)
+	id, _ := findFixture(t, cs, readFixtureCustomer, "read-conversation.eml")
 	idArg, _ := strconv.Atoi(id)
 
 	conversation := liveCall(t, cs, "get_conversation", map[string]any{"conversation_id": idArg}, false)
@@ -457,4 +470,105 @@ func TestLiveDownloadAttachment(t *testing.T) {
 	}
 	mustMode(t, filepath.Dir(saved), 0o700)
 	mustMode(t, saved, 0o600)
+}
+
+// writeFixtureCustomer is the sender of testdata/write-conversation.eml. Its conversation is the one the write tests
+// add threads to, and the only one they write to.
+const writeFixtureCustomer = "fs-mcp-write-test@example.com"
+
+// headerLine returns the value of the first line of a get_conversation result that starts with key and ": ", before
+// the first thread; "" when there is none.
+func headerLine(text, key string) string {
+	header, _, _ := strings.Cut(text, "\n---\n")
+	for _, l := range strings.Split(header, "\n") {
+		if v, ok := strings.CutPrefix(l, key+": "); ok {
+			return v
+		}
+	}
+	return ""
+}
+
+// TestLiveWrites adds a note, a draft and a reply to the conversation of testdata/write-conversation.eml on the test
+// instance, and reads each thread back; it prints nothing from the instance. The reply goes to the fixture's
+// made-up customer and CC list, and reaches the instance's mail catcher only.
+func TestLiveWrites(t *testing.T) {
+	cs, me := liveServer(t)
+	id, _ := findFixture(t, cs, writeFixtureCustomer, "write-conversation.eml")
+	idArg, _ := strconv.Atoi(id)
+	stamp := time.Now().Format(time.RFC3339Nano) // tells this run's threads and mail from earlier ones
+	read := func() string {
+		return liveCall(t, cs, "get_conversation", map[string]any{"conversation_id": idArg}, false)
+	}
+	before := read()
+	cc, status := headerLine(before, "CC"), headerLine(before, "Status")
+	if cc == "" {
+		t.Fatal("the fixture's conversation has no CC list, which the writes must keep")
+	}
+
+	link := "^Open it at " + regexp.QuoteMeta(strings.TrimRight(os.Getenv("FREESCOUT_TEST_URL"), "/")+"/conversation/"+id) + "$"
+	thread := `\(thread ([1-9][0-9]*)\)`
+	for _, w := range []struct {
+		tool       string
+		args       map[string]any
+		lines      []string // what the result's lines must match; the first holds the thread ID
+		threadType string   // as get_conversation shows it
+		body       string
+		status     string // the conversation's status after the call; "" is the one before it
+	}{
+		{"add_note", map[string]any{"text": "<p>fs-mcp live test " + stamp + ": a note.</p>"},
+			[]string{`^Note added to conversation ` + id + ` ` + thread + `\.$`},
+			"note", "a note.", ""},
+		{"create_draft", map[string]any{"text": "<p>fs-mcp live test " + stamp + ": a draft, never sent.</p>"},
+			[]string{`^Draft saved in conversation ` + id + ` ` + thread + `; nothing was sent\.$`, link},
+			"draft reply, not sent", "a draft, never sent.", ""},
+		{"send_reply", map[string]any{"text": "<p>fs-mcp live test " + stamp + ": a reply.</p>", "status": "active"},
+			[]string{`^Reply sent in conversation ` + id + ` ` + thread + ` to ` + regexp.QuoteMeta(writeFixtureCustomer) + `, cc [^;]+; FreeScout emails it from its queue\.$`, `^Status: active\.$`},
+			"reply", "a reply.", "active"},
+	} {
+		w.args["conversation_id"] = idArg
+		lines := strings.Split(liveCall(t, cs, w.tool, w.args, true), "\n")
+		if len(lines) != len(w.lines) {
+			t.Fatalf("%s: %d lines, want %d", w.tool, len(lines), len(w.lines))
+		}
+		var threadID string
+		for i, p := range w.lines {
+			m := regexp.MustCompile(p).FindStringSubmatch(lines[i])
+			if m == nil {
+				t.Fatalf("%s: line %d does not match %s", w.tool, i+1, p)
+			}
+			if i == 0 {
+				threadID = m[1]
+			}
+		}
+
+		// The conversation keeps its CC list; a note and a draft leave its status alone.
+		after := read()
+		if got := headerLine(after, "CC"); got != cc {
+			t.Errorf("%s: the conversation's CC list changed", w.tool)
+		}
+		if w.status != "" {
+			status = w.status
+		}
+		if got := headerLine(after, "Status"); got != status {
+			t.Errorf("%s: the conversation's status is %q, want %q", w.tool, got, status)
+		}
+
+		// The new thread, read back by its ID.
+		threadArg, _ := strconv.Atoi(threadID)
+		shown := liveCall(t, cs, "get_conversation", map[string]any{"conversation_id": idArg, "thread_id": threadArg}, false)
+		_, one, _ := strings.Cut(shown, "\n---\n")
+		threadLines := strings.Split(one, "\n")
+		if countMatches(threadLines, regexp.MustCompile("^ID: "+threadID+"$")) != 1 {
+			t.Errorf("%s: the thread shown is not thread %s", w.tool, threadID)
+		}
+		if countMatches(threadLines, regexp.MustCompile("^Type: "+regexp.QuoteMeta(w.threadType)+"$")) != 1 {
+			t.Errorf("%s: the thread is not shown as %q", w.tool, w.threadType)
+		}
+		if countMatches(threadLines, regexp.MustCompile(`^From: .* \(ID: `+strconv.Itoa(me.ID)+`\)$`)) != 1 {
+			t.Errorf("%s: the thread is not from the acting user", w.tool)
+		}
+		if countMatches(threadLines, regexp.MustCompile("^  fs-mcp live test "+regexp.QuoteMeta(stamp)+": "+regexp.QuoteMeta(w.body)+"$")) != 1 {
+			t.Errorf("%s: the thread's body is not shown once as written", w.tool)
+		}
+	}
 }

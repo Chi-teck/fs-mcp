@@ -86,6 +86,27 @@ func NewServer(version string, client *freescout.Client, me freescout.User, down
 		InputSchema: getCustomerSchema(),
 		Annotations: annotations("Show customer", true, false, true, false),
 	}, h.getCustomer)
+	addTool(server, logger, &mcp.Tool{
+		Name:        "add_note",
+		Title:       "Add internal note",
+		Description: addNoteDescription,
+		InputSchema: textSchema[addNoteArgs](),
+		Annotations: annotations("Add internal note", false, false, false, false),
+	}, h.addNote)
+	addTool(server, logger, &mcp.Tool{
+		Name:        "create_draft",
+		Title:       "Save reply draft",
+		Description: createDraftDescription,
+		InputSchema: textSchema[createDraftArgs](),
+		Annotations: annotations("Save reply draft", false, false, false, false),
+	}, h.createDraft)
+	addTool(server, logger, &mcp.Tool{
+		Name:        "send_reply",
+		Title:       "Send reply",
+		Description: sendReplyDescription,
+		InputSchema: sendReplySchema(),
+		Annotations: annotations("Send reply", false, false, false, true),
+	}, h.sendReply)
 	return server
 }
 

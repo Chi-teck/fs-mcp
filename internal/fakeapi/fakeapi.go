@@ -17,6 +17,9 @@ import (
 	"time"
 )
 
+// NewThreadID is the ID of the thread that every POST /api/conversations/{id}/threads creates.
+const NewThreadID = 2756871
+
 // APIKey is the only API key the fake accepts.
 const APIKey = "fake-api-key-1f9c"
 
@@ -44,6 +47,8 @@ type Server struct {
 	// Conversations is GET /api/conversations, paged under "conversations", and GET /api/conversations/{id}, found
 	// by its "id", which must be an int; another ID answers 404. Of the list's filters only number is applied; the
 	// others, the sort and embed are recorded, not applied: a conversation always comes with its _embedded data.
+	// POST /api/conversations/{id}/threads answers as FreeScout does: 201 and the new thread, NewThreadID, by user 7,
+	// to the conversation's customer and with the request's cc. It changes no conversation: tests read the request.
 	Conversations []map[string]any
 	// Customers is GET /api/customers, paged under "customers" (filters recorded, not applied), and
 	// GET /api/customers/{id}, found by its "id", which must be an int. Another ID answers 404, as FreeScout does.
@@ -228,6 +233,38 @@ func New(t testing.TB) *Server {
 			}
 		}
 		writeNotFound(w)
+	})
+	s.routes.HandleFunc("POST /api/conversations/{id}/threads", func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		var c map[string]any
+		for _, x := range s.Conversations {
+			if x["id"] == id {
+				c = x
+			}
+		}
+		if c == nil {
+			writeNotFound(w)
+			return
+		}
+		var in struct {
+			Type  string   `json:"type"`
+			State string   `json:"state"`
+			Text  string   `json:"text"`
+			CC    []string `json:"cc"`
+		}
+		json.NewDecoder(r.Body).Decode(&in)
+		t := thread(NewThreadID, in.Type, "2026-12-10T09:00:00Z", person("user", 7, "Alex", "Rivera", "alex@example.com"), in.Text)
+		t["source"] = map[string]any{"type": "api", "via": "user"}
+		if in.State != "" {
+			t["state"] = in.State
+		}
+		if customer, ok := c["customer"].(map[string]any); ok {
+			t["to"] = []any{customer["email"]}
+		}
+		if in.CC != nil {
+			t["cc"] = in.CC
+		}
+		writeJSON(w, http.StatusCreated, t)
 	})
 	s.routes.HandleFunc("GET /api/customers", func(w http.ResponseWriter, r *http.Request) {
 		writePage(w, r, "customers", s.Customers)

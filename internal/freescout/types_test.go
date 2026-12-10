@@ -39,6 +39,35 @@ func TestMe(t *testing.T) {
 	wantFailure(t, err, 200, "FreeScout API 200 GET users/me: the response is not the expected JSON")
 }
 
+func TestCreateThread(t *testing.T) {
+	fake := fakeapi.New(t)
+	c := newClient(fake)
+	created, err := c.CreateThread(t.Context(), 1042, NewThread{Type: "note", Text: "Hi", User: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.ID != fakeapi.NewThreadID || !reflect.DeepEqual(created.To, Emails{"jane@example.com"}) {
+		t.Errorf("got %+v", created)
+	}
+	if r := lastRequest(t, fake); r.Method != "POST" || r.URL.Path != "/api/conversations/1042/threads" || string(r.Body) != `{"type":"note","text":"Hi","user":7}` {
+		t.Errorf("got %s %s %s", r.Method, r.URL.Path, r.Body)
+	}
+
+	draft := NewThread{Type: "message", State: "draft", Text: "Hi", User: 7, Status: "closed", CC: []string{"fox@example.com"}}
+	if _, err := c.CreateThread(t.Context(), 1042, draft); err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"type":"message","state":"draft","text":"Hi","user":7,"status":"closed","cc":["fox@example.com"]}`
+	if body := string(lastRequest(t, fake).Body); body != want {
+		t.Errorf("body = %s, want %s", body, want)
+	}
+
+	fake = fakeapi.New(t)
+	fake.Override("POST /api/conversations/1042/threads", fakeapi.Respond(201, `{"type":"note"}`))
+	_, err = newClient(fake).CreateThread(t.Context(), 1042, NewThread{Type: "note", Text: "Hi", User: 7})
+	wantFailure(t, err, 201, "FreeScout API 201 POST conversations/1042/threads: the response is not the expected JSON")
+}
+
 func TestGetPage(t *testing.T) {
 	fake := fakeapi.New(t)
 	fake.Users = manyUsers(5)

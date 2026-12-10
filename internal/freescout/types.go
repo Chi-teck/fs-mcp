@@ -179,6 +179,16 @@ type Page struct {
 	TotalPages    int `json:"totalPages"`
 }
 
+// NewThread is the body of POST conversations/{id}/threads: a note, a draft or a reply that the acting user adds.
+type NewThread struct {
+	Type   string   `json:"type"`             // note, or message for a reply or a draft
+	State  string   `json:"state,omitempty"`  // draft for a draft; left out for a published thread
+	Text   string   `json:"text"`             // HTML, as given
+	User   int      `json:"user"`             // the acting user: a personal key can act only as its owner
+	Status string   `json:"status,omitempty"` // the conversation's status after a reply or a draft; left out, FreeScout makes it pending
+	CC     []string `json:"cc,omitempty"`     // the conversation's CC list: FreeScout replaces it with this one, empty included
+}
+
 // Me returns the user who owns the API key: GET users/me.
 func (c *Client) Me(ctx context.Context) (User, error) {
 	var u User
@@ -189,6 +199,20 @@ func (c *Client) Me(ctx context.Context) (User, error) {
 		return User{}, notExpectedError(http.StatusOK, "GET users/me")
 	}
 	return u, nil
+}
+
+// CreateThread adds t to conversation id: POST conversations/{id}/threads, which FreeScout answers with 201 and the
+// new thread. An answer without the thread's ID fails as one that is not JSON does.
+func (c *Client) CreateThread(ctx context.Context, id int, t NewThread) (Thread, error) {
+	path := "conversations/" + strconv.Itoa(id) + "/threads"
+	var created Thread
+	if err := c.Send(ctx, http.MethodPost, path, t, &created); err != nil {
+		return Thread{}, err
+	}
+	if created.ID == 0 {
+		return Thread{}, notExpectedError(http.StatusCreated, "POST "+path)
+	}
+	return created, nil
 }
 
 // GetPage fetches one page of a list: the items under _embedded.<key> and the page numbers. The caller sets page

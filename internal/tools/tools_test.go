@@ -157,6 +157,19 @@ var toolTable = []struct {
 	{"get_customer", "Show customer", true, false, true, false, map[string]string{
 		"customer_id": `{"minimum":1,"type":"integer"}`,
 	}, `["customer_id"]`},
+	{"add_note", "Add internal note", false, false, false, false, map[string]string{
+		"conversation_id": `{"minimum":1,"type":"integer"}`,
+		"text":            `{"maxLength":100000,"minLength":1,"type":"string"}`,
+	}, `["conversation_id","text"]`},
+	{"create_draft", "Save reply draft", false, false, false, false, map[string]string{
+		"conversation_id": `{"minimum":1,"type":"integer"}`,
+		"text":            `{"maxLength":100000,"minLength":1,"type":"string"}`,
+	}, `["conversation_id","text"]`},
+	{"send_reply", "Send reply", false, false, false, true, map[string]string{
+		"conversation_id": `{"minimum":1,"type":"integer"}`,
+		"text":            `{"maxLength":100000,"minLength":1,"type":"string"}`,
+		"status":          `{"enum":["active","pending","closed"],"type":["null","string"]}`,
+	}, `["conversation_id","text"]`},
 }
 
 func TestToolsList(t *testing.T) {
