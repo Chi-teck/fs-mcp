@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -40,8 +41,9 @@ type Server struct {
 	// Folders is GET /api/mailboxes/{id}/folders by mailbox ID, paged. A mailbox without an entry answers 404, as
 	// FreeScout does for an unknown mailbox.
 	Folders map[int][]map[string]any
-	// Conversations is GET /api/conversations, paged under "conversations"; its filters, sort and embed are
-	// recorded, not applied.
+	// Conversations is GET /api/conversations, paged under "conversations", and GET /api/conversations/{id}, found
+	// by its "id", which must be an int; another ID answers 404. Of the list's filters only number is applied; the
+	// others, the sort and embed are recorded, not applied: a conversation always comes with its _embedded data.
 	Conversations []map[string]any
 	// Customers is GET /api/customers, paged under "customers" (filters recorded, not applied), and
 	// GET /api/customers/{id}, found by its "id", which must be an int. Another ID answers 404, as FreeScout does.
@@ -127,7 +129,23 @@ func New(t testing.TB) *Server {
 				"cc":                   []any{"fox@example.com"},
 				"bcc":                  []any{},
 				"customer":             person("customer", 345, "Jane", "Doe", "jane@example.com"),
-				"_embedded": map[string]any{"threads": []any{}, "tags": []any{
+				"_embedded": map[string]any{"threads": []any{
+					withKeys(thread(2756862, "message", "2026-12-09T13:05:00Z", person("user", 12, "Ann", "Lee", "ann@example.com"),
+						"<p>Hello Jane,</p><p>&nbsp;</p><p>We have refunded the second payment.</p><blockquote>On 8 December Jane wrote:<br>I was charged twice for order 1234.</blockquote>"),
+						map[string]any{"to": []any{"jane@example.com"}}),
+					thread(2756860, "note", "2026-12-08T08:21:00Z", person("user", 7, "Alex", "Rivera", "alex@example.com"),
+						"Two charges confirmed in the payment system."),
+					withKeys(thread(2756855, "lineitem", "2026-12-08T08:20:00Z", person("user", 7, "Alex", "Rivera", "alex@example.com"), ""),
+						map[string]any{"body": nil, "action": map[string]any{
+							"type": "changed-ticket-assignee", "text": "Alex Rivera assigned the conversation to Ann Lee", "associatedEntities": []any{},
+						}}),
+					withKeys(thread(2756852, "customer", "2026-12-08T07:00:00Z", person("customer", 345, "Jane", "Doe", "jane@example.com"),
+						"Hello,<br />\r\nI was charged twice for order 1234. Could you please refund one payment?<br />\r\n"),
+						map[string]any{"to": []any{"support@example.com"}, "_embedded": map[string]any{"attachments": []any{
+							map[string]any{"id": 71, "fileName": "receipt.txt", "fileUrl": "https://help.example.com/storage/attachment/1/2/3/receipt.txt?id=71&token=fake-token-71a", "mimeType": "text/plain", "size": 38},
+							map[string]any{"id": 72, "fileName": "scan.pdf", "fileUrl": "https://help.example.com/storage/attachment/4/5/6/scan.pdf?id=72&token=fake-token-72b", "mimeType": "application/pdf", "size": 3565158},
+						}}}),
+				}, "tags": []any{
 					map[string]any{"id": 57, "name": "refund"}, map[string]any{"id": 39, "name": "vip"},
 				}},
 			},
@@ -190,7 +208,26 @@ func New(t testing.TB) *Server {
 		writePage(w, r, "folders", folders)
 	})
 	s.routes.HandleFunc("GET /api/conversations", func(w http.ResponseWriter, r *http.Request) {
-		writePage(w, r, "conversations", s.Conversations)
+		conversations := s.Conversations
+		if n, err := strconv.Atoi(r.URL.Query().Get("number")); err == nil {
+			conversations = nil
+			for _, c := range s.Conversations {
+				if c["number"] == n {
+					conversations = append(conversations, c)
+				}
+			}
+		}
+		writePage(w, r, "conversations", conversations)
+	})
+	s.routes.HandleFunc("GET /api/conversations/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		for _, c := range s.Conversations {
+			if c["id"] == id {
+				writeJSON(w, http.StatusOK, c)
+				return
+			}
+		}
+		writeNotFound(w)
 	})
 	s.routes.HandleFunc("GET /api/customers", func(w http.ResponseWriter, r *http.Request) {
 		writePage(w, r, "customers", s.Customers)
@@ -224,6 +261,24 @@ func person(kind string, id int, first, last, email string) map[string]any {
 		p["available"] = true
 	}
 	return p
+}
+
+// thread returns a thread as FreeScout formats one in a conversation, published, with no recipients and no
+// attachments; by is its creator. New sets what differs with withKeys.
+func thread(id int, typ, created string, by map[string]any, body string) map[string]any {
+	return map[string]any{
+		"id": id, "type": typ, "status": "active", "state": "published",
+		"action": map[string]any{"type": nil, "text": "", "associatedEntities": []any{}},
+		"body":   body, "source": map[string]any{"type": "email", "via": "customer"}, "customer": nil, "createdBy": by,
+		"assignedTo": nil, "to": []any{}, "cc": []any{}, "bcc": []any{}, "createdAt": created, "openedAt": nil,
+		"_embedded": map[string]any{"attachments": []any{}},
+	}
+}
+
+// withKeys sets keys in m and returns it.
+func withKeys(m, keys map[string]any) map[string]any {
+	maps.Copy(m, keys)
+	return m
 }
 
 // Requests returns the requests received so far, oldest first.

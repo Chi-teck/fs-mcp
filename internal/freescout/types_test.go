@@ -1,6 +1,7 @@
 package freescout
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"reflect"
@@ -99,5 +100,36 @@ func TestGetAll(t *testing.T) {
 				t.Errorf("the caller's query changed: %v", query)
 			}
 		})
+	}
+}
+
+func TestEmails(t *testing.T) {
+	for _, tt := range []struct {
+		in   string
+		want Emails
+	}{
+		{`["a@example.com","b@example.com"]`, Emails{"a@example.com", "b@example.com"}},
+		{`[]`, Emails{}},
+		{`null`, nil},
+		{`{"0":"a","2":"b","10":"c"}`, Emails{"a", "b", "c"}},
+		{`{}`, nil},
+	} {
+		var got Emails
+		if err := json.Unmarshal([]byte(tt.in), &got); err != nil {
+			t.Errorf("%s: %v", tt.in, err)
+		} else if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: got %#v, want %#v", tt.in, got, tt.want)
+		}
+	}
+	for _, in := range []string{`1`, `[1]`, `{"x":"a"}`, `"a"`} {
+		var got Emails
+		if err := json.Unmarshal([]byte(in), &got); err == nil {
+			t.Errorf("%s: no error, got %#v", in, got)
+		}
+	}
+
+	var c struct{ CC, BCC Emails }
+	if err := json.Unmarshal([]byte(`{"CC":{"1":"b@example.com","0":"a@example.com"},"BCC":null}`), &c); err != nil || !reflect.DeepEqual(c.CC, Emails{"a@example.com", "b@example.com"}) || c.BCC != nil {
+		t.Errorf("in a struct: %#v, %v", c, err)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 )
 
@@ -46,24 +47,85 @@ type Person struct {
 	Email     string `json:"email"`
 }
 
-// Conversation is a conversation as the conversations list returns it with embed=tags: the fields the tools show.
-// Strings the API sends as null decode as "".
+// Conversation is a conversation as the conversations list and GET conversations/{id} return it: the fields the
+// tools show. Strings the API sends as null decode as "".
 type Conversation struct {
-	ID           int     `json:"id"`
-	Number       *int    `json:"number"` // the number FreeScout shows: the ID, unless the instance sets APP_CUSTOM_NUMBER
-	Subject      string  `json:"subject"`
-	Status       string  `json:"status"` // active, pending, closed or spam
-	State        string  `json:"state"`  // published, draft or deleted
-	MailboxID    int     `json:"mailboxId"`
-	Customer     *Person `json:"customer"` // null for a new conversation's draft
-	Assignee     *Person `json:"assignee"` // null when unassigned
-	CreatedAt    string  `json:"createdAt"`
-	UpdatedAt    string  `json:"updatedAt"`
-	ThreadsCount int     `json:"threadsCount"`
-	Preview      string  `json:"preview"`
-	Embedded     struct {
-		Tags []Tag `json:"tags"` // only with embed=tags
+	ID       int    `json:"id"`
+	Number   *int   `json:"number"` // the number FreeScout shows: the ID, unless the instance sets APP_CUSTOM_NUMBER
+	Type     string `json:"type"`   // email, phone or chat
+	Subject  string `json:"subject"`
+	Status   string `json:"status"` // active, pending, closed or spam
+	State    string `json:"state"`  // published, draft or deleted
+	Priority struct {
+		Name string `json:"name"` // set per instance; "" when the instance has no priority levels
+	} `json:"priority"`
+	MailboxID            int     `json:"mailboxId"`
+	Customer             *Person `json:"customer"` // null for a new conversation's draft
+	Assignee             *Person `json:"assignee"` // null when unassigned
+	CreatedAt            string  `json:"createdAt"`
+	UpdatedAt            string  `json:"updatedAt"`
+	ClosedAt             string  `json:"closedAt"`     // stays set after the conversation is reopened
+	ClosedByUser         *Person `json:"closedByUser"` // null unless closed by a user
+	ThreadsCount         int     `json:"threadsCount"`
+	Preview              string  `json:"preview"`
+	CustomerWaitingSince struct {
+		Time            string `json:"time"`            // null on a new conversation's draft
+		LatestReplyFrom string `json:"latestReplyFrom"` // customer, user or ""
+	} `json:"customerWaitingSince"`
+	CC       Emails `json:"cc"`
+	BCC      Emails `json:"bcc"`
+	Embedded struct {
+		Tags    []Tag    `json:"tags"`    // only with embed=tags
+		Threads []Thread `json:"threads"` // only with embed=threads; newest first
 	} `json:"_embedded"`
+}
+
+// Thread is a conversation's thread as GET conversations/{id} embeds it. Strings the API sends as null decode as "".
+type Thread struct {
+	ID     int    `json:"id"`
+	Type   string `json:"type"`  // customer, message, note, lineitem or chat
+	State  string `json:"state"` // published or draft
+	Action struct {
+		Text string `json:"text"` // what a lineitem did, in the instance's language
+	} `json:"action"`
+	Body      string  `json:"body"` // HTML
+	CreatedBy *Person `json:"createdBy"`
+	To        Emails  `json:"to"`
+	CC        Emails  `json:"cc"`
+	BCC       Emails  `json:"bcc"`
+	CreatedAt string  `json:"createdAt"`
+	Embedded  struct {
+		Attachments []Attachment `json:"attachments"`
+	} `json:"_embedded"`
+}
+
+// Attachment is a thread's attachment. Its fileUrl, which downloads the file without a key, is left out on purpose.
+type Attachment struct {
+	ID       int    `json:"id"`
+	FileName string `json:"fileName"`
+	MimeType string `json:"mimeType"`
+	Size     *int64 `json:"size"` // bytes; null when FreeScout did not record it
+}
+
+// Emails is a list of email addresses. FreeScout sends a list as an object of index to address when it lost an
+// element when storing it ({"0": "a@example.com", "2": "b@example.com"}); both forms decode, in index order.
+type Emails []string
+
+func (e *Emails) UnmarshalJSON(data []byte) error {
+	var list []string
+	if err := json.Unmarshal(data, &list); err == nil {
+		*e = list
+		return nil
+	}
+	var byIndex map[int]string // encoding/json parses the keys as numbers
+	if err := json.Unmarshal(data, &byIndex); err != nil {
+		return err
+	}
+	*e = nil
+	for _, k := range slices.Sorted(maps.Keys(byIndex)) {
+		*e = append(*e, byIndex[k])
+	}
+	return nil
 }
 
 // Tag is a conversation's tag.

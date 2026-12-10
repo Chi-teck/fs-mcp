@@ -128,6 +128,13 @@ var toolTable = []struct {
 		"page":           `{"maximum":10000,"minimum":1,"type":["null","integer"]}`,
 		"limit":          `{"maximum":100,"minimum":1,"type":["null","integer"]}`,
 	}, ""},
+	{"get_conversation", "Read conversation", true, false, true, false, map[string]string{
+		"conversation_id": `{"minimum":1,"type":["null","integer"]}`,
+		"number":          `{"minimum":1,"type":["null","integer"]}`,
+		"page":            `{"maximum":10000,"minimum":1,"type":["null","integer"]}`,
+		"limit":           `{"maximum":50,"minimum":1,"type":["null","integer"]}`,
+		"thread_id":       `{"minimum":1,"type":["null","integer"]}`,
+	}, ""},
 	{"search_customers", "Search customers", true, false, true, false, map[string]string{
 		"email":      `{"maxLength":254,"minLength":3,"type":["null","string"]}`,
 		"phone":      `{"maxLength":30,"minLength":3,"type":["null","string"]}`,

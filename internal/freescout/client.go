@@ -50,6 +50,9 @@ func New(cfg config.Config, version string) *Client {
 	}
 }
 
+// Hostname returns the host name of FreeScout's URL, without a port.
+func (c *Client) Hostname() string { return c.base.Hostname() }
+
 // Get sends GET /api/<path>?<query> and decodes the JSON answer into out.
 // path holds only fixed segments and integer IDs, such as "conversations/1042"; arguments go into query.
 func (c *Client) Get(ctx context.Context, path string, query url.Values, out any) error {

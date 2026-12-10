@@ -2,6 +2,7 @@ package tools
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -134,4 +135,37 @@ func pastEnd(page, pages int) string {
 		return fmt.Sprintf("Page %d is past the end: there is 1 page.", page)
 	}
 	return fmt.Sprintf("Page %d is past the end: there are %d pages.", page, pages)
+}
+
+// sizeText shows a size in bytes, 1024-based, as "37 B", "12 KB" or "3.4 MB": one decimal below 10 of a unit, whole
+// numbers from 10. A size that would round to 1024 KB shows in MB, the largest unit.
+func sizeText(n int64) string {
+	if n < 1024 {
+		return fmt.Sprintf("%d B", n)
+	}
+	v, unit := float64(n)/1024, "KB"
+	if math.Round(v) >= 1024 {
+		v, unit = v/1024, "MB"
+	}
+	if math.Round(v*10) < 100 {
+		return fmt.Sprintf("%.1f %s", v, unit)
+	}
+	return fmt.Sprintf("%.0f %s", v, unit)
+}
+
+// cutText returns the first limit characters of s and how many characters it left out.
+func cutText(s string, limit int) (string, int) {
+	r := []rune(s)
+	if len(r) <= limit {
+		return s, 0
+	}
+	return string(r[:limit]), len(r) - limit
+}
+
+// moreCharacters says how many characters a cut left out: "1 more character", "5321 more characters".
+func moreCharacters(n int) string {
+	if n == 1 {
+		return "1 more character"
+	}
+	return fmt.Sprintf("%d more characters", n)
 }

@@ -125,3 +125,54 @@ func TestPastEnd(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestSizeText(t *testing.T) {
+	for _, tt := range []struct {
+		in   int64
+		want string
+	}{
+		{0, "0 B"},
+		{37, "37 B"},
+		{1023, "1023 B"},
+		{1024, "1.0 KB"},
+		{10188, "9.9 KB"},
+		{10189, "10 KB"},
+		{12288, "12 KB"},
+		{49152, "48 KB"},
+		{1048063, "1023 KB"},
+		{1048064, "1.0 MB"},
+		{1048575, "1.0 MB"},
+		{1048576, "1.0 MB"},
+		{3565158, "3.4 MB"},
+		{52428800, "50 MB"},
+		{4294967295, "4096 MB"},
+	} {
+		if got := sizeText(tt.in); got != tt.want {
+			t.Errorf("sizeText(%d) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestCutText(t *testing.T) {
+	for _, tt := range []struct {
+		in    string
+		limit int
+		want  string
+		more  int
+	}{
+		{"abc", 3, "abc", 0},
+		{"abcd", 3, "abc", 1},
+		{strings.Repeat("é", 4001), 4000, strings.Repeat("é", 4000), 1},
+		{"", 5, "", 0},
+	} {
+		if got, more := cutText(tt.in, tt.limit); got != tt.want || more != tt.more {
+			t.Errorf("cutText(%.10q, %d) = %.10q, %d; want %.10q, %d", tt.in, tt.limit, got, more, tt.want, tt.more)
+		}
+	}
+	if got := moreCharacters(1); got != "1 more character" {
+		t.Errorf("got %q", got)
+	}
+	if got := moreCharacters(5321); got != "5321 more characters" {
+		t.Errorf("got %q", got)
+	}
+}

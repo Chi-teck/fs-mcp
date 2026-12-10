@@ -3,6 +3,7 @@ package tools
 import (
 	"io"
 	"log"
+	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -15,16 +16,22 @@ import (
 	"github.com/Chi-teck/fs-mcp/internal/freescout"
 )
 
-// liveServer returns a session with the server for the test instance named by FREESCOUT_TEST_URL and
-// FREESCOUT_TEST_API_KEY, acting as the key's owner, and that owner; it skips the test when either is unset. It
-// never reads the server's FS_MCP_* variables.
-func liveServer(t *testing.T) (*mcp.ClientSession, freescout.User) {
+// liveClient returns a client for the test instance named by FREESCOUT_TEST_URL and FREESCOUT_TEST_API_KEY; it skips
+// the test when either is unset. It never reads the server's FS_MCP_* variables.
+func liveClient(t *testing.T) *freescout.Client {
 	t.Helper()
 	u, key := os.Getenv("FREESCOUT_TEST_URL"), os.Getenv("FREESCOUT_TEST_API_KEY")
 	if u == "" || key == "" {
 		t.Skip("set FREESCOUT_TEST_URL and FREESCOUT_TEST_API_KEY to run tests against a FreeScout test instance")
 	}
-	client := freescout.New(config.Config{URL: u, APIKey: key}, "test")
+	return freescout.New(config.Config{URL: u, APIKey: key}, "test")
+}
+
+// liveServer returns a session with the server for the test instance, acting as the key's owner, and that owner; it
+// skips the test when the instance's variables are unset.
+func liveServer(t *testing.T) (*mcp.ClientSession, freescout.User) {
+	t.Helper()
+	client := liveClient(t)
 	me, err := client.Me(t.Context())
 	if err != nil {
 		t.Fatal(err) // the client's sentences hold no names or addresses
@@ -235,5 +242,107 @@ func TestLiveGetCustomer(t *testing.T) {
 				t.Error("a time line is not RFC 3339 in the test zone")
 			}
 		}
+	}
+}
+
+// readFixtureCustomer is the sender of testdata/read-conversation.eml, the conversation TestLiveGetConversation reads.
+const readFixtureCustomer = "fs-mcp-read-test@example.com"
+
+// TestLiveGetConversation reads the conversation of testdata/read-conversation.eml on the test instance, by ID and by
+// number, and checks the structure of the answer; it prints nothing from the instance.
+func TestLiveGetConversation(t *testing.T) {
+	cs, _ := liveServer(t)
+	found := liveCall(t, cs, "search_conversations", map[string]any{"customer_email": readFixtureCustomer, "limit": 1}, true)
+	if found == "No conversations found." {
+		t.Fatalf("the test instance has no conversation from %s: deliver internal/tools/testdata/read-conversation.eml to it, "+
+			"for example with: task inject-email -- 1 < internal/tools/testdata/read-conversation.eml", readFixtureCustomer)
+	}
+	var id, number string
+	for _, l := range strings.Split(found, "\n") {
+		if v, ok := strings.CutPrefix(l, "ID: "); ok && id == "" {
+			id = v
+		}
+		if v, ok := strings.CutPrefix(l, "Number: "); ok && number == "" {
+			number = v
+		}
+	}
+	if number == "" {
+		number = id
+	}
+	idArg, _ := strconv.Atoi(id)
+	numberArg, _ := strconv.Atoi(number)
+
+	byID := liveCall(t, cs, "get_conversation", map[string]any{"conversation_id": idArg}, false)
+	byNumber := liveCall(t, cs, "get_conversation", map[string]any{"number": numberArg}, false)
+	if byID != byNumber {
+		t.Error("the outputs by ID and by number differ")
+	}
+
+	lines := strings.Split(byID, "\n")
+	if lines[0] != "ID: "+id {
+		t.Error("the first line is not the conversation's ID line")
+	}
+	if countMatches(lines, regexp.MustCompile(`^Subject: .`)) != 1 {
+		t.Error("no single Subject line")
+	}
+	if countMatches(lines, regexp.MustCompile(`^Threads: [1-9][0-9]* \((oldest first|page 1 of [1-9][0-9]*, oldest first)\)$`)) != 1 {
+		t.Error("no single Threads line")
+	}
+	line := regexp.MustCompile(`^(---|[A-Z][A-Za-z ]*: .*|Body:|  .*|)$`)
+	quoted, inBody := false, false
+	for i, l := range lines {
+		if !line.MatchString(l) {
+			t.Errorf("line %d is not a field, a separator or an indented body line", i+1)
+		}
+		switch {
+		case l == "Body:":
+			inBody = true
+		case l == "---":
+			inBody = false
+		case inBody && strings.HasPrefix(l, "  > "):
+			quoted = true
+		}
+	}
+	if !quoted {
+		t.Error("no quoted line under a Body:")
+	}
+	if countMatches(lines, regexp.MustCompile(`^Attachment: .+ \(ID: [1-9][0-9]*, .+\)$`)) == 0 {
+		t.Error("no Attachment line with an ID")
+	}
+
+	// The conversation as the API sends it: none of its attachments' fileUrl values, nor their tokens, may show.
+	var raw struct {
+		Embedded struct {
+			Threads []struct {
+				Embedded struct {
+					Attachments []struct {
+						FileURL string `json:"fileUrl"`
+					} `json:"attachments"`
+				} `json:"_embedded"`
+			} `json:"threads"`
+		} `json:"_embedded"`
+	}
+	if err := liveClient(t).Get(t.Context(), "conversations/"+id, url.Values{"embed": {"threads"}}, &raw); err != nil {
+		t.Fatal(err)
+	}
+	urls := 0
+	for _, th := range raw.Embedded.Threads {
+		for _, a := range th.Embedded.Attachments {
+			urls++
+			u, err := url.Parse(a.FileURL)
+			if err != nil || a.FileURL == "" {
+				t.Error("an attachment has no usable fileUrl")
+				continue
+			}
+			if strings.Contains(byID, a.FileURL) {
+				t.Error("the output holds an attachment's fileUrl")
+			}
+			if token := u.Query().Get("token"); token != "" && strings.Contains(byID, token) {
+				t.Error("the output holds an attachment's token")
+			}
+		}
+	}
+	if urls == 0 {
+		t.Error("the conversation has no attachment with a fileUrl")
 	}
 }

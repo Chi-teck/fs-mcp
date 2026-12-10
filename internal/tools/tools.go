@@ -57,6 +57,13 @@ func NewServer(version string, client *freescout.Client, me freescout.User, logg
 		Annotations: annotations("Search conversations", true, false, true, false),
 	}, h.searchConversations)
 	addTool(server, logger, &mcp.Tool{
+		Name:        "get_conversation",
+		Title:       "Read conversation",
+		Description: getConversationDescription,
+		InputSchema: getConversationSchema(),
+		Annotations: annotations("Read conversation", true, false, true, false),
+	}, h.getConversation)
+	addTool(server, logger, &mcp.Tool{
 		Name:        "search_customers",
 		Title:       "Search customers",
 		Description: searchCustomersDescription,
@@ -173,4 +180,9 @@ func restate(err error, notFound string) error {
 		return &restated{notFound, err}
 	}
 	return err
+}
+
+// conversationNotFound is the 404 sentence of every tool that takes a conversation ID.
+func conversationNotFound(id int) string {
+	return fmt.Sprintf("Conversation %d not found (404).", id)
 }

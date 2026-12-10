@@ -1,0 +1,45 @@
+From: Robin Fixture <fs-mcp-read-test@example.com>
+To: support@example.com
+Subject: fs-mcp test: reading a conversation
+Date: Wed, 09 Dec 2026 10:00:00 +0000
+Message-ID: <fs-mcp-read-test-1@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mixed-7f3a"
+
+--mixed-7f3a
+Content-Type: multipart/alternative; boundary="alt-7f3a"
+
+--alt-7f3a
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+I was charged twice for order 1234. Could you please refund one payment?
+
+On 1 December 2026 I wrote:
+> Where is my order 1234?
+
+Thank you,
+Robin
+
+--alt-7f3a
+Content-Type: text/html; charset=utf-8
+
+<html><head><style>p { margin: 0; }</style></head><body>
+<p>Hello,</p>
+<p>I was charged twice for order <b>1234</b>. Could you please refund one payment?</p>
+<p>On 1 December 2026 I wrote:</p>
+<blockquote><p>Where is my order 1234?</p></blockquote>
+<p>Thank you,<br>Robin</p>
+</body></html>
+
+--alt-7f3a--
+
+--mixed-7f3a
+Content-Type: text/plain; name="receipt.txt"
+Content-Disposition: attachment; filename="receipt.txt"
+Content-Transfer-Encoding: base64
+
+TWFkZS11cCByZWNlaXB0IGZvciBvcmRlciAxMjM0OiAxIHdpZGdldCwgMTAuMDAgRVVSLgo=
+
+--mixed-7f3a--
