@@ -62,6 +62,15 @@ func TestCreateThread(t *testing.T) {
 		t.Errorf("body = %s, want %s", body, want)
 	}
 
+	withFile := NewThread{Type: "message", Text: "Hi", User: 7, Attachments: []NewAttachment{{FileName: "a.txt", MimeType: "text/plain", Data: []byte("Hi")}}}
+	if _, err := c.CreateThread(t.Context(), 1042, withFile); err != nil {
+		t.Fatal(err)
+	}
+	const wantFile = `{"type":"message","text":"Hi","user":7,"attachments":[{"fileName":"a.txt","mimeType":"text/plain","data":"SGk="}]}`
+	if body := string(lastRequest(t, fake).Body); body != wantFile {
+		t.Errorf("body = %s, want %s", body, wantFile)
+	}
+
 	fake = fakeapi.New(t)
 	fake.Override("POST /api/conversations/1042/threads", fakeapi.Respond(201, `{"type":"note"}`))
 	_, err = newClient(fake).CreateThread(t.Context(), 1042, NewThread{Type: "note", Text: "Hi", User: 7})

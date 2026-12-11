@@ -43,9 +43,12 @@ func between(s *jsonschema.Schema, name string, min, max int) {
 	p.Maximum = jsonschema.Ptr(float64(max))
 }
 
-// length limits a string argument to min..max characters, not bytes.
+// length limits a string argument, or each item of a list argument, to min..max characters, not bytes.
 func length(s *jsonschema.Schema, name string, min, max int) {
 	p := prop(s, name)
+	if p.Items != nil {
+		p = p.Items
+	}
 	p.MinLength = jsonschema.Ptr(min)
 	p.MaxLength = jsonschema.Ptr(max)
 }

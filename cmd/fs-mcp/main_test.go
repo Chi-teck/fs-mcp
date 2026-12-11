@@ -221,9 +221,9 @@ func TestSignals(t *testing.T) {
 	}
 }
 
-// TestDownloadThroughMain runs the server with a download folder set through a symlink and saves an attachment over
-// stdio, as a client would.
-func TestDownloadThroughMain(t *testing.T) {
+// TestFoldersThroughMain runs the server with both folders set, the download folder through a symlink, then saves an
+// attachment and attaches a file to a draft over stdio, as a client would.
+func TestFoldersThroughMain(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -232,8 +232,15 @@ func TestDownloadThroughMain(t *testing.T) {
 	if err := os.Symlink(dir, link); err != nil {
 		t.Fatal(err)
 	}
+	attachDir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(attachDir, "notes.txt"), []byte("Made-up notes.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	fake := fakeapi.New(t)
-	cmd := runMain(nil, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_DOWNLOAD_DIR="+link)
+	cmd := runMain(nil, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_DOWNLOAD_DIR="+link, "FS_MCP_ATTACHMENT_DIR="+attachDir)
 	cmd.Stdout = nil // read through a pipe
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -250,9 +257,10 @@ func TestDownloadThroughMain(t *testing.T) {
 	}
 	io.WriteString(stdin, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`+"\n"+
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n"+
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"download_attachment","arguments":{"conversation_id":1042,"attachment_id":71}}}`+"\n")
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"download_attachment","arguments":{"conversation_id":1042,"attachment_id":71}}}`+"\n"+
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_draft","arguments":{"conversation_id":1042,"text":"Hi","attachments":["notes.txt"]}}}`+"\n")
 
-	var answer struct {
+	type answer struct {
 		ID     int `json:"id"`
 		Result struct {
 			IsError bool `json:"isError"`
@@ -261,17 +269,20 @@ func TestDownloadThroughMain(t *testing.T) {
 			} `json:"content"`
 		} `json:"result"`
 	}
+	answers := map[int]answer{}
 	reader := bufio.NewReader(stdout)
-	for answer.ID != 2 {
+	for answers[2].ID == 0 || answers[3].ID == 0 {
 		line, err := reader.ReadString('\n')
 		if err != nil {
 			cmd.Process.Kill()
-			t.Fatalf("no answer to the call: %v", err)
+			t.Fatalf("no answer to the calls: %v", err)
 		}
-		if err := json.Unmarshal([]byte(line), &answer); err != nil {
+		var a answer
+		if err := json.Unmarshal([]byte(line), &a); err != nil {
 			cmd.Process.Kill()
 			t.Fatalf("stdout holds a line that is not JSON: %v", err)
 		}
+		answers[a.ID] = a
 	}
 	stdin.Close()
 	io.Copy(io.Discard, reader)
@@ -280,47 +291,54 @@ func TestDownloadThroughMain(t *testing.T) {
 	}
 
 	saved := filepath.Join(dir, "1042", "71-receipt.txt")
-	if len(answer.Result.Content) != 1 || answer.Result.IsError || !strings.HasSuffix(answer.Result.Content[0].Text, "\nSaved to: "+saved) {
-		t.Errorf("the answer: %+v", answer.Result)
+	if a := answers[2].Result; len(a.Content) != 1 || a.IsError || !strings.HasSuffix(a.Content[0].Text, "\nSaved to: "+saved) {
+		t.Errorf("the download's answer: %+v", a)
 	}
 	if data, err := os.ReadFile(saved); err != nil || !bytes.Contains(data, []byte("Made-up receipt")) {
 		t.Errorf("the saved file: %q, %v", data, err)
 	}
-	if want := "download folder: " + dir + "\n"; !strings.Contains(stderr.String(), want) || strings.Contains(stderr.String(), "token") {
+	if a := answers[3].Result; len(a.Content) != 1 || a.IsError || !strings.Contains(a.Content[0].Text, "\nAttachments: notes.txt (15 B)\n") {
+		t.Errorf("the draft's answer: %+v", a)
+	}
+	if want := "attachment folder: " + attachDir + "; download folder: " + dir + "\n"; !strings.Contains(stderr.String(), want) || strings.Contains(stderr.String(), "token") {
 		t.Errorf("stderr:\n%s", stderr.String())
 	}
 }
 
-// TestDownloadFolderCannotBeOpened starts the server with a download folder that passes validation but that
-// os.OpenRoot cannot open, as a folder without read permission is.
-func TestDownloadFolderCannotBeOpened(t *testing.T) {
+// TestFolderCannotBeOpened starts the server with a folder that passes validation but that os.OpenRoot cannot open,
+// as a folder without read permission is.
+func TestFolderCannotBeOpened(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root opens any folder")
 	}
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(dir, 0o300); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.Chmod(dir, 0o700) }) // so that the temporary folder can be removed
+	for _, variable := range []string{"FS_MCP_ATTACHMENT_DIR", "FS_MCP_DOWNLOAD_DIR"} {
+		t.Run(variable, func(t *testing.T) {
+			dir, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(dir, 0o300); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod(dir, 0o700) }) // so that the temporary folder can be removed
 
-	fake := fakeapi.New(t)
-	var stdout, stderr bytes.Buffer
-	cmd := runMain(&stdout, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_DOWNLOAD_DIR="+dir)
-	cmd.Stderr = &stderr
-	var exit *exec.ExitError
-	if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
-		t.Errorf("want exit status 1, got %v", err)
-	}
-	if want := "fs-mcp: FS_MCP_DOWNLOAD_DIR cannot be opened: open " + dir + ": permission denied\n"; stderr.String() != want {
-		t.Errorf("stderr: %q", stderr.String())
-	}
-	if stdout.Len() != 0 {
-		t.Errorf("stdout holds %d bytes", stdout.Len())
-	}
-	if got := fake.Requests(); len(got) != 0 {
-		t.Errorf("%d requests reached the fake", len(got))
+			fake := fakeapi.New(t)
+			var stdout, stderr bytes.Buffer
+			cmd := runMain(&stdout, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, variable+"="+dir)
+			cmd.Stderr = &stderr
+			var exit *exec.ExitError
+			if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
+				t.Errorf("want exit status 1, got %v", err)
+			}
+			if want := "fs-mcp: " + variable + " cannot be opened: open " + dir + ": permission denied\n"; stderr.String() != want {
+				t.Errorf("stderr: %q", stderr.String())
+			}
+			if stdout.Len() != 0 {
+				t.Errorf("stdout holds %d bytes", stdout.Len())
+			}
+			if got := fake.Requests(); len(got) != 0 {
+				t.Errorf("%d requests reached the fake", len(got))
+			}
+		})
 	}
 }

@@ -44,6 +44,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err) // one line, exit status 1
 	}
+	attachments, err := openFolder("FS_MCP_ATTACHMENT_DIR", cfg.AttachmentDir)
+	if err != nil {
+		log.Fatal(err) // one line, exit status 1
+	}
 	downloads, err := openFolder("FS_MCP_DOWNLOAD_DIR", cfg.DownloadDir)
 	if err != nil {
 		log.Fatal(err) // one line, exit status 1
@@ -63,15 +67,15 @@ func main() {
 		v, me.ID, orOff(cfg.AttachmentDir), orOff(cfg.DownloadDir))
 
 	// Run ends when the client closes stdin, or after a signal once the calls in progress have finished.
-	server := tools.NewServer(v, client, me, downloads, log.Default())
+	server := tools.NewServer(v, client, me, attachments, downloads, log.Default())
 	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
 		log.Fatal("serving stopped: ", err) // a line on stdin that is not JSON-RPC, a line over 16 MiB, a failed write
 	}
 }
 
-// openFolder opens dir, a folder config.Load resolved, for the life of the process. Every file the server writes
-// there goes through the handle, so that no ".." or symlink, even one created later, leads outside. An unset folder
-// gives nil.
+// openFolder opens dir, a folder config.Load resolved, for the life of the process. Every file the server reads or
+// writes there goes through the handle, so that no ".." or symlink, even one created later, leads outside. An unset
+// folder gives nil.
 func openFolder(variable, dir string) (*os.Root, error) {
 	if dir == "" {
 		return nil, nil

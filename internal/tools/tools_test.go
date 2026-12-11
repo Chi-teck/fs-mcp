@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -36,16 +37,16 @@ func newClient(fake *fakeapi.Server) *freescout.Client {
 // never calls users/me, so fake.Requests() holds only the tools' requests.
 func newServer(t *testing.T, client *freescout.Client) (*mcp.Server, *log.Logger, *bytes.Buffer) {
 	t.Helper()
-	return newServerWithDownloads(t, client, nil)
+	return newServerWithFolders(t, client, nil, nil)
 }
 
-// newServerWithDownloads is newServer with the download folder's handle; nil turns downloading off.
-func newServerWithDownloads(t *testing.T, client *freescout.Client, downloads *os.Root) (*mcp.Server, *log.Logger, *bytes.Buffer) {
+// newServerWithFolders is newServer with the attachment and download folders' handles; nil turns a folder off.
+func newServerWithFolders(t *testing.T, client *freescout.Client, attachments, downloads *os.Root) (*mcp.Server, *log.Logger, *bytes.Buffer) {
 	t.Helper()
 	buf := &bytes.Buffer{}
 	logger := log.New(buf, "fs-mcp: ", 0)
 	me := freescout.User{ID: 7, FirstName: "Alex", LastName: "Rivera"}
-	return NewServer("test-version", client, me, downloads, logger), logger, buf
+	return NewServer("test-version", client, me, attachments, downloads, logger), logger, buf
 }
 
 // connect connects an SDK client to server over the in-memory transport, with the initialize handshake that
@@ -164,51 +165,71 @@ var toolTable = []struct {
 	{"create_draft", "Save reply draft", false, false, false, false, map[string]string{
 		"conversation_id": `{"minimum":1,"type":"integer"}`,
 		"text":            `{"maxLength":100000,"minLength":1,"type":"string"}`,
+		"attachments":     `{"items":{"maxLength":1024,"minLength":1,"type":"string"},"maxItems":10,"minItems":0,"type":["null","array"]}`,
 	}, `["conversation_id","text"]`},
 	{"send_reply", "Send reply", false, false, false, true, map[string]string{
 		"conversation_id": `{"minimum":1,"type":"integer"}`,
 		"text":            `{"maxLength":100000,"minLength":1,"type":"string"}`,
 		"status":          `{"enum":["active","pending","closed"],"type":["null","string"]}`,
+		"attachments":     `{"items":{"maxLength":1024,"minLength":1,"type":"string"},"maxItems":10,"minItems":0,"type":["null","array"]}`,
 	}, `["conversation_id","text"]`},
 }
 
 func TestToolsList(t *testing.T) {
-	t.Run("download folder off", func(t *testing.T) {
+	t.Run("folders off", func(t *testing.T) {
 		server, _, _ := newServer(t, newClient(fakeapi.New(t)))
-		checkToolsList(t, server, "Downloading attachments is off: the server has no download folder.")
+		checkToolsList(t, server, map[string]string{
+			"download_attachment": "Downloading attachments is off: the server has no download folder.",
+			"create_draft":        createDraftDescription + " Attachments are off: the server has no attachment folder.",
+			"send_reply":          sendReplyDescription + " Attachments are off: the server has no attachment folder.",
+		})
 	})
-	t.Run("download folder on", func(t *testing.T) {
-		// The folder is set as main sets it: a symlink in the variable, its resolved target in the handle.
-		target, err := filepath.EvalSymlinks(t.TempDir())
-		if err != nil {
-			t.Fatal(err)
-		}
-		link := filepath.Join(t.TempDir(), "link")
-		if err := os.Symlink(target, link); err != nil {
-			t.Fatal(err)
+	t.Run("folders on", func(t *testing.T) {
+		// The folders are set as main sets them: a symlink in the variable, its resolved target in the handle.
+		targets := [2]string{tempFolder(t), tempFolder(t)}
+		links := t.TempDir()
+		for i, target := range targets {
+			if err := os.Symlink(target, filepath.Join(links, strconv.Itoa(i))); err != nil {
+				t.Fatal(err)
+			}
 		}
 		fake := fakeapi.New(t)
 		cfg, err := config.Load(func(name string) string {
-			return map[string]string{"FS_MCP_URL": fake.URL, "FS_MCP_API_KEY": fakeapi.APIKey, "FS_MCP_DOWNLOAD_DIR": link}[name]
+			return map[string]string{
+				"FS_MCP_URL":            fake.URL,
+				"FS_MCP_API_KEY":        fakeapi.APIKey,
+				"FS_MCP_ATTACHMENT_DIR": filepath.Join(links, "0"),
+				"FS_MCP_DOWNLOAD_DIR":   filepath.Join(links, "1"),
+			}[name]
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		root, err := os.OpenRoot(cfg.DownloadDir)
+		attachments, err := os.OpenRoot(cfg.AttachmentDir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { root.Close() })
-		server, _, _ := newServerWithDownloads(t, newClient(fake), root)
-		checkToolsList(t, server, "Download one attachment of a conversation to the folder "+target+" and return the file's path; open the file with your own tools. "+
-			"Any file type, up to 50 MB. Find attachment IDs with get_conversation. "+
-			"Attachments may hold scans of personal documents: download only what the task needs.")
+		t.Cleanup(func() { attachments.Close() })
+		downloads, err := os.OpenRoot(cfg.DownloadDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { downloads.Close() })
+		server, _, _ := newServerWithFolders(t, newClient(fake), attachments, downloads)
+		sentence := " Attachments: paths of files in " + targets[0] + ", at most 10 files and 20 MB in all."
+		checkToolsList(t, server, map[string]string{
+			"download_attachment": "Download one attachment of a conversation to the folder " + targets[1] + " and return the file's path; open the file with your own tools. " +
+				"Any file type, up to 50 MB. Find attachment IDs with get_conversation. " +
+				"Attachments may hold scans of personal documents: download only what the task needs.",
+			"create_draft": createDraftDescription + sentence,
+			"send_reply":   sendReplyDescription + sentence,
+		})
 	})
 }
 
-// checkToolsList lists server's tools over a session and checks them against toolTable, and download_attachment's
-// description against download.
-func checkToolsList(t *testing.T, server *mcp.Server, download string) {
+// checkToolsList lists server's tools over a session and checks them against toolTable, and the descriptions of the
+// tools in descriptions, whose text depends on the folders, exactly.
+func checkToolsList(t *testing.T, server *mcp.Server, descriptions map[string]string) {
 	t.Helper()
 	cs := connect(t, server)
 	list, err := cs.ListTools(t.Context(), nil)
@@ -229,8 +250,8 @@ func checkToolsList(t *testing.T, server *mcp.Server, download string) {
 			t.Errorf("tool %s is not listed", want.name)
 			continue
 		}
-		if want.name == "download_attachment" && tool.Description != download {
-			t.Errorf("download_attachment description: %q, want %q", tool.Description, download)
+		if d, ok := descriptions[want.name]; ok && tool.Description != d {
+			t.Errorf("tool %s: description %q, want %q", want.name, tool.Description, d)
 		}
 		a := tool.Annotations
 		if tool.Title != want.title || tool.Description == "" || a == nil || a.Title != want.title ||

@@ -181,12 +181,21 @@ type Page struct {
 
 // NewThread is the body of POST conversations/{id}/threads: a note, a draft or a reply that the acting user adds.
 type NewThread struct {
-	Type   string   `json:"type"`             // note, or message for a reply or a draft
-	State  string   `json:"state,omitempty"`  // draft for a draft; left out for a published thread
-	Text   string   `json:"text"`             // HTML, as given
-	User   int      `json:"user"`             // the acting user: a personal key can act only as its owner
-	Status string   `json:"status,omitempty"` // the conversation's status after a reply or a draft; left out, FreeScout makes it pending
-	CC     []string `json:"cc,omitempty"`     // the conversation's CC list: FreeScout replaces it with this one, empty included
+	Type        string          `json:"type"`                  // note, or message for a reply or a draft
+	State       string          `json:"state,omitempty"`       // draft for a draft; left out for a published thread
+	Text        string          `json:"text"`                  // HTML, as given
+	User        int             `json:"user"`                  // the acting user: a personal key can act only as its owner
+	Status      string          `json:"status,omitempty"`      // the conversation's status after a reply or a draft; left out, FreeScout makes it pending
+	CC          []string        `json:"cc,omitempty"`          // the conversation's CC list: FreeScout replaces it with this one, empty included
+	Attachments []NewAttachment `json:"attachments,omitempty"` // files to attach, sent in base64
+}
+
+// NewAttachment is a file sent with a new thread. FreeScout stores it under FileName, replacing some characters
+// (such as spaces) with underscores.
+type NewAttachment struct {
+	FileName string `json:"fileName"`
+	MimeType string `json:"mimeType"`
+	Data     []byte `json:"data"` // the file's bytes; encoding/json sends them in base64
 }
 
 // Me returns the user who owns the API key: GET users/me.
@@ -202,11 +211,16 @@ func (c *Client) Me(ctx context.Context) (User, error) {
 }
 
 // CreateThread adds t to conversation id: POST conversations/{id}/threads, which FreeScout answers with 201 and the
-// new thread. An answer without the thread's ID fails as one that is not JSON does.
+// new thread. An answer without the thread's ID fails as one that is not JSON does. A thread with attachments gets
+// LongTimeout: its files make the request large.
 func (c *Client) CreateThread(ctx context.Context, id int, t NewThread) (Thread, error) {
 	path := "conversations/" + strconv.Itoa(id) + "/threads"
+	send := c.Send
+	if len(t.Attachments) > 0 {
+		send = c.SendLong
+	}
 	var created Thread
-	if err := c.Send(ctx, http.MethodPost, path, t, &created); err != nil {
+	if err := send(ctx, http.MethodPost, path, t, &created); err != nil {
 		return Thread{}, err
 	}
 	if created.ID == 0 {

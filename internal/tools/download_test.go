@@ -26,8 +26,8 @@ var receiptBytes = []byte("Made-up receipt: 1 widget, 10.00 EUR.\n")
 const conversationRequest = "GET /api/conversations/1042?embed=threads"
 const receiptRequest = "GET " + receiptPath + "?id=71&token=fake-token-71a"
 
-// downloadFolder returns a new temporary folder with symlinks resolved, as config.Load gives a download folder.
-func downloadFolder(t *testing.T) string {
+// tempFolder returns a new temporary folder with symlinks resolved, as config.Load gives a folder.
+func tempFolder(t *testing.T) string {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -45,7 +45,7 @@ func downloadSession(t *testing.T, fake *fakeapi.Server, dir string) (*mcp.Clien
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { root.Close() })
-	server, _, buf := newServerWithDownloads(t, newClient(fake), root)
+	server, _, buf := newServerWithFolders(t, newClient(fake), nil, root)
 	return connect(t, server), buf
 }
 
@@ -162,7 +162,7 @@ func TestFileName(t *testing.T) {
 }
 
 func TestDownloadAttachment(t *testing.T) {
-	dir := downloadFolder(t)
+	dir := tempFolder(t)
 	fake := fakeapi.New(t)
 	cs, buf := downloadSession(t, fake, dir)
 	args := map[string]any{"conversation_id": 1042, "attachment_id": 71}
@@ -251,7 +251,7 @@ func TestDownloadAttachmentFailures(t *testing.T) {
 		}, "FreeScout API 403 GET attachment file: no details", "HTTP 403", 2},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			dir := downloadFolder(t)
+			dir := tempFolder(t)
 			fake := fakeapi.New(t)
 			if tt.setup != nil {
 				tt.setup(fake)
@@ -296,7 +296,7 @@ func TestDownloadAttachmentNames(t *testing.T) {
 		{"a\u2028b.txt", "a b.txt", "ab.txt"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			parent := downloadFolder(t)
+			parent := tempFolder(t)
 			dl := filepath.Join(parent, "dl")
 			mustMkdir(t, dl)
 			fake := fakeapi.New(t)
@@ -348,7 +348,7 @@ func TestDownloadAttachmentSymlinks(t *testing.T) {
 	} {
 		for _, when := range []string{"before startup", "after startup"} {
 			t.Run(tt.name+", "+when, func(t *testing.T) {
-				parent := downloadFolder(t)
+				parent := tempFolder(t)
 				dl, outside := filepath.Join(parent, "dl"), filepath.Join(parent, "outside")
 				mustMkdir(t, dl)
 				mustMkdir(t, outside)
@@ -379,7 +379,7 @@ func TestDownloadAttachmentSymlinks(t *testing.T) {
 	}
 
 	t.Run("a folder at the file's path is not deleted", func(t *testing.T) {
-		dl := downloadFolder(t)
+		dl := tempFolder(t)
 		path := filepath.Join(dl, "1042", "71-receipt.txt")
 		mustMkdir(t, filepath.Dir(path))
 		mustMkdir(t, path)
@@ -414,7 +414,7 @@ func TestDownloadAttachmentLimits(t *testing.T) {
 	args := map[string]any{"conversation_id": 1042, "attachment_id": 71}
 
 	t.Run("exactly 50 MB", func(t *testing.T) {
-		dir := downloadFolder(t)
+		dir := tempFolder(t)
 		fake := fakeapi.New(t)
 		fake.Files[receiptPath] = bytes.Repeat([]byte("x"), 50<<20)
 		a := receipt("receipt.txt")
@@ -451,7 +451,7 @@ func TestDownloadAttachmentLimits(t *testing.T) {
 		}, "FreeScout API 500 GET attachment file: no details"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			dir := downloadFolder(t)
+			dir := tempFolder(t)
 			fake := fakeapi.New(t)
 			tt.setup(fake)
 			cs, buf := downloadSession(t, fake, dir)
@@ -468,7 +468,7 @@ func TestDownloadAttachmentLimits(t *testing.T) {
 	}
 
 	t.Run("cancelled", func(t *testing.T) {
-		dir := downloadFolder(t)
+		dir := tempFolder(t)
 		fake := fakeapi.New(t)
 		started := make(chan struct{})
 		fake.Override("GET "+receiptPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

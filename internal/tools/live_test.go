@@ -3,6 +3,9 @@ package tools
 import (
 	"bytes"
 	"encoding/base64"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"log"
 	"mime"
@@ -38,18 +41,18 @@ func liveClient(t *testing.T) *freescout.Client {
 // skips the test when the instance's variables are unset.
 func liveServer(t *testing.T) (*mcp.ClientSession, freescout.User) {
 	t.Helper()
-	return liveServerWithDownloads(t, nil)
+	return liveServerWithFolders(t, nil, nil)
 }
 
-// liveServerWithDownloads is liveServer with the download folder's handle; nil turns downloading off.
-func liveServerWithDownloads(t *testing.T, downloads *os.Root) (*mcp.ClientSession, freescout.User) {
+// liveServerWithFolders is liveServer with the attachment and download folders' handles; nil turns a folder off.
+func liveServerWithFolders(t *testing.T, attachments, downloads *os.Root) (*mcp.ClientSession, freescout.User) {
 	t.Helper()
 	client := liveClient(t)
 	me, err := client.Me(t.Context())
 	if err != nil {
 		t.Fatal(err) // the client's sentences hold no names or addresses
 	}
-	return connect(t, NewServer("test", client, me, downloads, log.New(io.Discard, "", 0))), me
+	return connect(t, NewServer("test", client, me, attachments, downloads, log.New(io.Discard, "", 0))), me
 }
 
 var recordLine = regexp.MustCompile(`^(---|[A-Z][A-Za-z ]*: .*)$`)
@@ -429,7 +432,7 @@ func TestLiveDownloadAttachment(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { root.Close() })
-	cs, _ := liveServerWithDownloads(t, root)
+	cs, _ := liveServerWithFolders(t, nil, root)
 	id, _ := findFixture(t, cs, readFixtureCustomer, "read-conversation.eml")
 	idArg, _ := strconv.Atoi(id)
 
@@ -571,4 +574,89 @@ func TestLiveWrites(t *testing.T) {
 			t.Errorf("%s: the thread's body is not shown once as written", w.tool)
 		}
 	}
+}
+
+// TestLiveAttachments saves a draft and sends a reply, each with a text file and a PNG from a temporary attachment
+// folder, in the conversation of testdata/write-conversation.eml, and reads each thread back. It prints nothing from
+// the instance, but logs the IDs of the draft's conversation and thread and the stamp of the texts, to find the draft
+// in the web UI and the reply in the mail catcher.
+func TestLiveAttachments(t *testing.T) {
+	dir := tempFolder(t)
+	note := []byte("Made-up note for fs-mcp's live test.\n")
+	mustWrite(t, filepath.Join(dir, "fs-mcp-note.txt"), note)
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	img.Set(0, 0, color.RGBA{R: 200, A: 255})
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, img); err != nil {
+		t.Fatal(err)
+	}
+	pixel := encoded.Bytes()
+	mustWrite(t, filepath.Join(dir, "fs-mcp-pixel.png"), pixel)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { root.Close() })
+
+	cs, _ := liveServerWithFolders(t, root, nil)
+	id, _ := findFixture(t, cs, writeFixtureCustomer, "write-conversation.eml")
+	idArg, _ := strconv.Atoi(id)
+	stamp := time.Now().Format(time.RFC3339Nano)
+	attachments := []any{"fs-mcp-note.txt", filepath.Join(dir, "fs-mcp-pixel.png")} // one relative, one absolute
+	noteSize, pixelSize := sizeText(int64(len(note))), sizeText(int64(len(pixel)))
+	attachmentsRe := "^Attachments: fs-mcp-note\\.txt \\(" + regexp.QuoteMeta(noteSize) + "\\), fs-mcp-pixel\\.png \\(" + regexp.QuoteMeta(pixelSize) + "\\)$"
+
+	thread := `\(thread ([1-9][0-9]*)\)`
+	link := "^Open it at " + regexp.QuoteMeta(strings.TrimRight(os.Getenv("FREESCOUT_TEST_URL"), "/")+"/conversation/"+id) + "$"
+	threadIDs := map[string]string{}
+	for _, w := range []struct {
+		tool       string
+		args       map[string]any
+		lines      []string // what the result's lines must match; the first holds the thread ID
+		threadType string   // as get_conversation shows it
+	}{
+		{"create_draft", map[string]any{"text": "<p>fs-mcp live test " + stamp + ": a draft with attachments, never sent.</p>"},
+			[]string{`^Draft saved in conversation ` + id + ` ` + thread + `; nothing was sent\.$`, attachmentsRe, link},
+			"draft reply, not sent"},
+		{"send_reply", map[string]any{"text": "<p>fs-mcp live test " + stamp + ": a reply with attachments.</p>", "status": "active"},
+			[]string{`^Reply sent in conversation ` + id + ` ` + thread + ` to ` + regexp.QuoteMeta(writeFixtureCustomer) + `, cc [^;]+; FreeScout emails it from its queue\.$`, attachmentsRe, `^Status: active\.$`},
+			"reply"},
+	} {
+		w.args["conversation_id"] = idArg
+		w.args["attachments"] = attachments
+		lines := strings.Split(liveCall(t, cs, w.tool, w.args, true), "\n")
+		if len(lines) != len(w.lines) {
+			t.Fatalf("%s: %d lines, want %d", w.tool, len(lines), len(w.lines))
+		}
+		var threadID string
+		for i, p := range w.lines {
+			m := regexp.MustCompile(p).FindStringSubmatch(lines[i])
+			if m == nil {
+				t.Fatalf("%s: line %d does not match %s", w.tool, i+1, p)
+			}
+			if i == 0 {
+				threadID = m[1]
+			}
+		}
+		threadIDs[w.tool] = threadID
+
+		// The new thread, read back by its ID, lists both files.
+		threadArg, _ := strconv.Atoi(threadID)
+		shown := liveCall(t, cs, "get_conversation", map[string]any{"conversation_id": idArg, "thread_id": threadArg}, false)
+		_, one, _ := strings.Cut(shown, "\n---\n")
+		threadLines := strings.Split(one, "\n")
+		if countMatches(threadLines, regexp.MustCompile("^Type: "+regexp.QuoteMeta(w.threadType)+"$")) != 1 {
+			t.Errorf("%s: the thread is not shown as %q", w.tool, w.threadType)
+		}
+		for _, f := range []struct{ name, mime, size string }{
+			{`fs-mcp-note\.txt`, "text/plain", noteSize},
+			{`fs-mcp-pixel\.png`, "image/png", pixelSize},
+		} {
+			re := regexp.MustCompile(`^Attachment: ` + f.name + ` \(ID: [1-9][0-9]*, ` + regexp.QuoteMeta(f.mime) + `, ` + regexp.QuoteMeta(f.size) + `\)$`)
+			if countMatches(threadLines, re) != 1 {
+				t.Errorf("%s: the thread does not list %s once", w.tool, f.name)
+			}
+		}
+	}
+	t.Logf("draft with attachments: conversation %s, thread %s; reply: thread %s; stamp %s", id, threadIDs["create_draft"], threadIDs["send_reply"], stamp)
 }

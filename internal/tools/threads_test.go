@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -125,6 +126,11 @@ func TestWriteRefused(t *testing.T) {
 			{"conversation_id": 1042, "text": longText},
 			{"conversation_id": 1042, "text": "Hi", "user": 7},
 			{"conversation_id": 1042, "text": "Hi", "attachments": []string{"a.txt"}},
+			{"conversation_id": 1042, "text": "Hi", "attachments": slices.Repeat([]string{"a.txt"}, 11)},
+			{"conversation_id": 1042, "text": "Hi", "attachments": []string{""}},
+			{"conversation_id": 1042, "text": "Hi", "attachments": []string{strings.Repeat("a", 1025)}},
+			{"conversation_id": 1042, "text": "Hi", "attachments": []any{1}},
+			{"conversation_id": 1042, "text": "Hi", "attachments": "a.txt"},
 			{"conversation_id": 1042, "text": "Hi", "x": 1},
 		} {
 			if text, isError := call(t, cs, tool, args); !isError {
