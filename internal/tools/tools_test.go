@@ -110,8 +110,7 @@ func TestInitialize(t *testing.T) {
 }
 
 // toolTable has a row per tool. args holds each argument's property schema as json.Marshal writes it, without its
-// description; required is the root schema's list of required arguments as JSON, "" when there is none. Later tool
-// tasks add their rows.
+// description; required is the root schema's list of required arguments as JSON, "" when there is none.
 var toolTable = []struct {
 	name, title                                  string
 	readOnly, destructive, idempotent, openWorld bool
@@ -173,6 +172,16 @@ var toolTable = []struct {
 		"status":          `{"enum":["active","pending","closed"],"type":["null","string"]}`,
 		"attachments":     `{"items":{"maxLength":1024,"minLength":1,"type":"string"},"maxItems":10,"minItems":0,"type":["null","array"]}`,
 	}, `["conversation_id","text"]`},
+	{"update_conversation", "Update conversation", false, true, true, false, map[string]string{
+		"conversation_id": `{"minimum":1,"type":"integer"}`,
+		"status":          `{"enum":["active","pending","closed","spam"],"type":["null","string"]}`,
+		"assignee":        `{"pattern":"^(me|nobody|[1-9][0-9]{0,9})$","type":["null","string"]}`,
+		"priority":        `{"maxLength":50,"minLength":1,"type":["null","string"]}`,
+		"subject":         `{"maxLength":255,"minLength":1,"type":["null","string"]}`,
+		"mailbox_id":      `{"minimum":1,"type":["null","integer"]}`,
+		"add_tags":        `{"items":{"maxLength":100,"minLength":1,"type":"string"},"maxItems":20,"minItems":0,"type":["null","array"],"uniqueItems":true}`,
+		"remove_tags":     `{"items":{"maxLength":100,"minLength":1,"type":"string"},"maxItems":20,"minItems":0,"type":["null","array"],"uniqueItems":true}`,
+	}, `["conversation_id"]`},
 }
 
 func TestToolsList(t *testing.T) {

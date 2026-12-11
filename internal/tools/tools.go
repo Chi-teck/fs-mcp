@@ -107,6 +107,13 @@ func NewServer(version string, client *freescout.Client, me freescout.User, atta
 		InputSchema: sendReplySchema(),
 		Annotations: annotations("Send reply", false, false, false, true),
 	}, h.sendReply)
+	addTool(server, logger, &mcp.Tool{
+		Name:        "update_conversation",
+		Title:       "Update conversation",
+		Description: updateConversationDescription,
+		InputSchema: updateConversationSchema(),
+		Annotations: annotations("Update conversation", false, true, true, false),
+	}, h.updateConversation)
 	return server
 }
 

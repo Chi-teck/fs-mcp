@@ -57,6 +57,7 @@ type Conversation struct {
 	Status   string `json:"status"` // active, pending, closed or spam
 	State    string `json:"state"`  // published, draft or deleted
 	Priority struct {
+		ID   int    `json:"id"`   // the level's key, which PUT conversations/{id} takes
 		Name string `json:"name"` // set per instance; "" when the instance has no priority levels
 	} `json:"priority"`
 	MailboxID            int     `json:"mailboxId"`
@@ -196,6 +197,17 @@ type NewAttachment struct {
 	FileName string `json:"fileName"`
 	MimeType string `json:"mimeType"`
 	Data     []byte `json:"data"` // the file's bytes; encoding/json sends them in base64
+}
+
+// ConversationUpdate is the body of PUT conversations/{id}: the acting user, then only the fields to change, in the
+// order FreeScout applies them. A field left empty is left out and stays as it is.
+type ConversationUpdate struct {
+	ByUser    int             `json:"byUser"` // the acting user: a personal key can act only as its owner
+	Subject   string          `json:"subject,omitempty"`
+	Priority  string          `json:"priority,omitempty"` // a level's name or ID, as given
+	Status    string          `json:"status,omitempty"`
+	AssignTo  json.RawMessage `json:"assignTo,omitempty"` // a user ID, or null, which unassigns; left out when empty
+	MailboxID int             `json:"mailboxId,omitempty"`
 }
 
 // Me returns the user who owns the API key: GET users/me.

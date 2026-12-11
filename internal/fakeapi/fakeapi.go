@@ -48,7 +48,8 @@ type Server struct {
 	// by its "id", which must be an int; another ID answers 404. Of the list's filters only number is applied; the
 	// others, the sort and embed are recorded, not applied: a conversation always comes with its _embedded data.
 	// POST /api/conversations/{id}/threads answers as FreeScout does: 201 and the new thread, NewThreadID, by user 7,
-	// to the conversation's customer and with the request's cc. It changes no conversation: tests read the request.
+	// to the conversation's customer and with the request's cc. PUT /api/conversations/{id} and PUT
+	// /api/conversations/{id}/tags answer 204 with no body. None of them changes a conversation: tests read the request.
 	Conversations []map[string]any
 	// Customers is GET /api/customers, paged under "customers" (filters recorded, not applied), and
 	// GET /api/customers/{id}, found by its "id", which must be an int. Another ID answers 404, as FreeScout does.
@@ -266,6 +267,18 @@ func New(t testing.TB) *Server {
 		}
 		writeJSON(w, http.StatusCreated, t)
 	})
+	update := func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		for _, c := range s.Conversations {
+			if c["id"] == id {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+		}
+		writeNotFound(w)
+	}
+	s.routes.HandleFunc("PUT /api/conversations/{id}", update)
+	s.routes.HandleFunc("PUT /api/conversations/{id}/tags", update)
 	s.routes.HandleFunc("GET /api/customers", func(w http.ResponseWriter, r *http.Request) {
 		writePage(w, r, "customers", s.Customers)
 	})

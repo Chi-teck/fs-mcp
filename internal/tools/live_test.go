@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -659,4 +660,112 @@ func TestLiveAttachments(t *testing.T) {
 		}
 	}
 	t.Logf("draft with attachments: conversation %s, thread %s; reply: thread %s; stamp %s", id, threadIDs["create_draft"], threadIDs["send_reply"], stamp)
+}
+
+// liveTag is the tag TestLiveUpdateConversation adds or removes, in mixed case: FreeScout stores it in lower case.
+const liveTag = "FS-MCP-Live-Test"
+
+// TestLiveUpdateConversation changes the status, the assignee and a tag of the conversation of
+// testdata/write-conversation.eml on the test instance, reads each change back, repeats the call, and puts back what
+// it read first, also when a check fails. It prints nothing from the instance.
+func TestLiveUpdateConversation(t *testing.T) {
+	cs, me := liveServer(t)
+	id, _ := findFixture(t, cs, writeFixtureCustomer, "write-conversation.eml")
+	idArg, _ := strconv.Atoi(id)
+	read := func() string {
+		return liveCall(t, cs, "get_conversation", map[string]any{"conversation_id": idArg}, false)
+	}
+	tagNames := func(header string) []string {
+		var names []string
+		for _, n := range strings.Split(headerLine(header, "Tags"), ", ") {
+			if n != "" {
+				names = append(names, strings.ToLower(n))
+			}
+		}
+		slices.Sort(names)
+		return names
+	}
+
+	before := read()
+	status, assignee := headerLine(before, "Status"), headerLine(before, "Assignee")
+	oldAssignee, oldID := "nobody", "" // the conversation's assignee as the tool words it, and as an argument
+	if assignee != "nobody" {
+		m := regexp.MustCompile(`\(ID: ([1-9][0-9]*)\)$`).FindStringSubmatch(assignee)
+		if m == nil {
+			t.Fatal("the fixture's conversation has an assignee with no ID")
+		}
+		oldAssignee, oldID = "user "+m[1], m[1]
+	}
+	if status == "" {
+		t.Fatal("the fixture's conversation has no status")
+	}
+	hadTag := slices.Contains(tagNames(before), strings.ToLower(liveTag))
+
+	// Whatever happens next, put back the status, the assignee and the tag as they were.
+	defer func() {
+		args := map[string]any{"conversation_id": idArg, "status": status, "assignee": "nobody"}
+		if oldID != "" {
+			args["assignee"] = oldID
+		}
+		if hadTag {
+			args["add_tags"] = []string{liveTag}
+		} else {
+			args["remove_tags"] = []string{liveTag}
+		}
+		if _, isError := call(t, cs, "update_conversation", args); isError {
+			t.Error("putting back the conversation's values failed")
+		}
+		after := read()
+		if headerLine(after, "Status") != status || headerLine(after, "Assignee") != assignee || !slices.Equal(tagNames(after), tagNames(before)) {
+			t.Error("the conversation's status, assignee or tags are not as they were")
+		}
+	}()
+
+	// Values that differ from the conversation's, which earlier runs and tests leave in either state.
+	newStatus, newAssignee, newAssigneeText := "active", "me", "user "+strconv.Itoa(me.ID)
+	if status == "active" {
+		newStatus = "pending"
+	}
+	if oldID != "" {
+		newAssignee, newAssigneeText = "nobody", "nobody"
+	}
+	args := map[string]any{"conversation_id": idArg, "status": newStatus, "assignee": newAssignee}
+	tagVerb := "added"
+	if hadTag {
+		args["remove_tags"], tagVerb = []string{liveTag}, "removed"
+	} else {
+		args["add_tags"] = []string{liveTag}
+	}
+
+	lines := strings.Split(liveCall(t, cs, "update_conversation", args, true), "\n")
+	want := []string{
+		"^Conversation " + id + ` updated\.$`,
+		"^Changed: status " + regexp.QuoteMeta(status+" → "+newStatus+"; assignee "+oldAssignee+" → "+newAssigneeText+"; tags "+tagVerb+": "+liveTag) + `\.$`,
+	}
+	if len(lines) != len(want) {
+		t.Fatalf("update_conversation: %d lines, want %d", len(lines), len(want))
+	}
+	for i, p := range want {
+		if !regexp.MustCompile(p).MatchString(lines[i]) {
+			t.Errorf("update_conversation: line %d does not match %s", i+1, p)
+		}
+	}
+
+	// Each change, read back.
+	after := read()
+	if got := headerLine(after, "Status"); got != newStatus {
+		t.Errorf("the status is %q, want %q", got, newStatus)
+	}
+	if got := headerLine(after, "Assignee"); newAssignee == "nobody" && got != "nobody" || newAssignee == "me" && !strings.HasSuffix(got, "(ID: "+strconv.Itoa(me.ID)+")") {
+		t.Error("the assignee is not the new one")
+	}
+	// The tag is shown as FreeScout stores it, in lower case.
+	if has := slices.Contains(strings.Split(headerLine(after, "Tags"), ", "), strings.ToLower(liveTag)); has == hadTag {
+		t.Error("the tag was not changed")
+	}
+
+	// The same call again changes nothing.
+	if got := liveCall(t, cs, "update_conversation", args, true); got != "Conversation "+id+" already has these values; nothing changed." {
+		t.Errorf("the repeated call: %q", got)
+	}
 }
