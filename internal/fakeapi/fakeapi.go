@@ -121,7 +121,7 @@ func New(t testing.TB) *Server {
 		},
 		Conversations: []map[string]any{
 			{
-				"id": 1042, "number": 1042, "threadsCount": 4, "type": "email", "folderId": 1,
+				"id": 1042, "number": 1042, "threadsCount": 2, "type": "email", "folderId": 1, // threadsCount: the customer message and the reply, as FreeScout counts
 				"status": "pending", "state": "published", "priority": map[string]any{"id": 2, "name": "Normal"},
 				"subject":   "Refund for order 1234",
 				"preview":   "Hello,\n\nCould you please refund my recent payment?  I was charged twice for order 1234 — once on 8 December and again on 9 December, 49,90 € each, so my bank shows two payments.\r\nThank you, Jane",

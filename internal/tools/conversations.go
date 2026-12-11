@@ -15,7 +15,7 @@ import (
 )
 
 const searchConversationsDescription = "Find conversations by mailbox, folder, status, assignee, customer, tag, subject or date. " +
-	"Returns a short summary of each, most recently updated first, with paging. " +
+	"Returns a short summary of each, most recently updated first, with paging; its Messages line counts customer messages and sent replies only. " +
 	"Without status it searches every status, so a search by customer finds their whole history. " +
 	"There is no search in message text: subject matches part of the subject, customer_email must be a whole address, customer_phone matches part of a number. " +
 	"Read a conversation with get_conversation."
@@ -131,7 +131,7 @@ func conversationRecord(b *strings.Builder, c freescout.Conversation) {
 	field(b, "Tags", tagNames(c.Embedded.Tags))
 	field(b, "Created", localTime(c.CreatedAt))
 	field(b, "Updated", localTime(c.UpdatedAt))
-	field(b, "Threads", strconv.Itoa(c.ThreadsCount))
+	field(b, "Messages", strconv.Itoa(c.ThreadsCount)) // FreeScout leaves out notes, drafts and status changes
 	field(b, "Preview", preview(c.Preview))
 }
 

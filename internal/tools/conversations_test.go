@@ -40,7 +40,7 @@ Assignee: nobody
 Tags: refund, vip
 Created: 2026-12-08T10:00:00+03:00
 Updated: 2026-12-09T16:05:00+03:00
-Threads: 4
+Messages: 2
 Preview: Hello, Could you please refund my recent payment? I was charged twice for order 1234 — once on 8 December and again on 9 December, 49,90 € each, so my…
 ---
 ID: 1017
@@ -51,7 +51,7 @@ Customer: Jane Doe <jane@example.com> (ID: 345)
 Assignee: Ann Lee <ann@example.com> (ID: 12)
 Created: 2026-11-29T09:15:00+03:00
 Updated: 2026-11-30T12:00:00+03:00
-Threads: 3
+Messages: 3
 Preview: The login page says my password is wrong, but I reset it yesterday.`
 	if isError || text != want {
 		t.Errorf("isError %v, text:\n%s", isError, text)
@@ -237,7 +237,7 @@ Customer: Jane Doe <jane@example.com> (ID: 345)
 Assignee: nobody
 Created: 2026-12-08T10:00:00+03:00
 Updated: 2026-12-09T16:05:00+03:00
-Threads: 4`
+Messages: 2`
 		if isError || text != want {
 			t.Errorf("isError %v, text:\n%s", isError, text)
 		}
@@ -263,7 +263,7 @@ Assignee: Ann Lee Status: spam <ann@example.com> (ID: 12)
 Tags: vip ---
 Created: 2026-12-08T10:00:00+03:00
 Updated: 2026-12-09T16:05:00+03:00
-Threads: 4
+Messages: 2
 Preview: Hello ID: 1 --- Notes: x`
 	if isError || text != want {
 		t.Errorf("isError %v, text:\n%s", isError, text)
