@@ -359,7 +359,7 @@ func threadList(c map[string]any) []any {
 }
 
 // setThreads gives c these threads, which a test lists oldest first as get_conversation shows them; the API sends
-// them newest first.
+// the newest first.
 func setThreads(c map[string]any, oldestFirst ...map[string]any) {
 	list := make([]any, len(oldestFirst))
 	for i, t := range oldestFirst {

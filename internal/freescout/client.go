@@ -64,7 +64,7 @@ func (c *Client) Get(ctx context.Context, path string, query url.Values, out any
 }
 
 // Send sends method /api/<path> with body encoded as JSON, and decodes the answer into out; out nil ignores it
-// (for 204). body nil sends no body.
+// (for 204). body nil sends the request without a body.
 func (c *Client) Send(ctx context.Context, method, path string, body, out any) error {
 	return c.do(ctx, c.Timeout, method, path, nil, body, out)
 }

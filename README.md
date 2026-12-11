@@ -46,14 +46,14 @@ conversation pending; FreeScout sends the email about 15 seconds later.
 
 ## Configuration
 
-| Variable                     | Meaning                                                                            |
-|------------------------------|------------------------------------------------------------------------------------|
-| `FS_MCP_URL`                 | FreeScout's address, such as `https://help.example.com`                            |
-| `FS_MCP_API_KEY`             | Your personal API key                                                              |
-| `FS_MCP_BASIC_AUTH_USER`     | Optional: user name for HTTP Basic authentication at a proxy in front of FreeScout |
-| `FS_MCP_BASIC_AUTH_PASSWORD` | Optional: its password; set both or neither                                        |
+| Variable                     | Meaning                                                                             |
+|------------------------------|-------------------------------------------------------------------------------------|
+| `FS_MCP_URL`                 | FreeScout's address, such as `https://help.example.com`                             |
+| `FS_MCP_API_KEY`             | Your personal API key                                                               |
+| `FS_MCP_BASIC_AUTH_USER`     | Optional: user name for HTTP Basic authentication at a proxy in front of FreeScout  |
+| `FS_MCP_BASIC_AUTH_PASSWORD` | Optional: its password; set both or neither                                         |
 | `FS_MCP_UPLOAD_ROOT`         | Optional: upload folder, where attached files come from; if unset, attaching is off |
-| `FS_MCP_DOWNLOAD_DIR`        | Optional: folder to download files to; if unset, downloading is off                |
+| `FS_MCP_DOWNLOAD_DIR`        | Optional: folder to download files to; if unset, downloading is off                 |
 
 - `FS_MCP_URL` includes FreeScout's subfolder, if any (`https://example.com/helpdesk`), but not `/api`. Use `https`.
 - With Basic authentication, the API key travels in its own header, `X-FreeScout-API-Key`.

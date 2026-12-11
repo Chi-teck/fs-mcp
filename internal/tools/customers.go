@@ -118,7 +118,7 @@ func (h *handlers) getCustomer(ctx context.Context, a getCustomerArgs) (string, 
 	return strings.TrimSuffix(b.String(), "\n"), nil
 }
 
-// contacts joins a customer's emails, phones, websites or social profiles with ", ", each followed by its type in
+// contacts joins a customer's emails, phones, websites or social profiles with commas, each followed by its type in
 // parentheses when withType is set and the API sent one. Empty values are skipped.
 func contacts(list []freescout.Contact, withType bool) string {
 	var parts []string

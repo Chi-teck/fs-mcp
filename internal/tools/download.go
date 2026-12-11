@@ -115,8 +115,8 @@ search:
 }
 
 // saveFile writes data to name, a file in the subfolder dir, through root, so that no ".." or symlink leads outside
-// the download folder. A new subfolder gets mode 0700 and a new file 0600; an earlier copy is replaced in place. A
-// write that fails after the file was opened removes it, so that no partial copy stays.
+// the download folder. A new subfolder gets mode 0700 and a new file 0600; an earlier copy is replaced in place. If
+// writing fails after the file was opened, the file is removed, so that no partial copy stays.
 func saveFile(root *os.Root, dir, name string, data []byte) error {
 	if err := root.Mkdir(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return err

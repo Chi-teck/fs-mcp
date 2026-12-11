@@ -58,7 +58,7 @@ type Server struct {
 
 	// When BasicAuthUser is set, the fake acts as a proxy that requires these credentials on every request.
 	BasicAuthUser, BasicAuthPassword string
-	// Delay holds back every answer by this long, or until the request is cancelled.
+	// Delay holds back every answer by this long, or until the request is canceled.
 	Delay time.Duration
 
 	mu        sync.Mutex

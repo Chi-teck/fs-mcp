@@ -213,9 +213,9 @@ func TestUpdateConversationFailures(t *testing.T) {
 		return func(f *fakeapi.Server, _ *freescout.Client) { f.Override(pattern, fakeapi.Respond(status, body)) }
 	}
 	const (
-		get  = "GET /api/conversations/{id}"
-		put  = "PUT /api/conversations/{id}"
-		tagz = "PUT /api/conversations/{id}/tags"
+		get     = "GET /api/conversations/{id}"
+		put     = "PUT /api/conversations/{id}"
+		putTags = "PUT /api/conversations/{id}/tags"
 	)
 	for _, tt := range []struct {
 		name     string
@@ -240,12 +240,12 @@ func TestUpdateConversationFailures(t *testing.T) {
 			c.Timeout = 100 * time.Millisecond
 		}, "Cannot reach FreeScout: no answer within 1 s", 2, "failed"},
 		{"tags fail after the update", 1042, map[string]any{"status": "closed", "add_tags": []string{"urgent"}},
-			respond(tagz, 500, "<html><body>Server error</body></html>"),
+			respond(putTags, 500, "<html><body>Server error</body></html>"),
 			"Changed: status pending → closed.\nChanging the tags failed: FreeScout API 500 PUT conversations/1042/tags: no details", 3, "HTTP 500"},
 		{"tags refused after the update", 1042, map[string]any{"status": "closed", "add_tags": []string{"urgent"}},
-			respond(tagz, 403, `{"message":"Made-up refusal"}`),
+			respond(putTags, 403, `{"message":"Made-up refusal"}`),
 			"Changed: status pending → closed.\nChanging the tags failed: FreeScout API 403 PUT conversations/1042/tags: Made-up refusal", 3, "HTTP 403"},
-		{"tags fail alone", 1042, map[string]any{"add_tags": []string{"urgent"}}, respond(tagz, 500, "<html><body>Server error</body></html>"),
+		{"tags fail alone", 1042, map[string]any{"add_tags": []string{"urgent"}}, respond(putTags, 500, "<html><body>Server error</body></html>"),
 			"FreeScout API 500 PUT conversations/1042/tags: no details", 2, "HTTP 500"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

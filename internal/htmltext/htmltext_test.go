@@ -58,7 +58,7 @@ func TestText(t *testing.T) {
 		{"elements outside the block list are inline", `<dl><dt>Name</dt><dd>Jane</dd></dl>`, "NameJane"},
 		{"whitespace collapses", "  Several   spaces,\n\ttabs and\r\nnewlines  ", "Several spaces, tabs and newlines"},
 		{"whitespace across inline elements", `<span>Hello </span> <b> world</b>`, "Hello world"},
-		{"no space where there is none", `<b>Bold</b>text`, "Boldtext"},
+		{"no space where there is none", `<b>Sun</b>shine`, "Sunshine"},
 		{"pre keeps its whitespace", "<p>Code:</p><pre>\n  indented\n\tx := 1\n\n\n\nend  </pre>After  it", "Code:\n  indented\n\tx := 1\n\nend\nAfter it"},
 		{"pre with inline elements and nbsp", "<pre>x <b>bold</b>  y&nbsp;&nbsp;z</pre>", "x bold  y  z"},
 		{"pre at the start keeps its indentation", "<pre>  x := 1\n  y := 2</pre>", "  x := 1\n  y := 2"},
@@ -148,7 +148,7 @@ func TestText(t *testing.T) {
 			"Hello,\n\nThis is a plain text message with <angle brackets> & an ampersand.\n" +
 				"A link: https://www.example.com/page?x=1&y=2\nIndented with spaces.\nTab-indented line.\n\nTwo blank lines above.\n\n" +
 				"> Quoted line one\n> Quoted line two\n\n--\nJane"},
-		// An HTML email: FreeScout keeps the body's content without html, head and body, with CRLF line ends, decodes
+		// An HTML email: FreeScout keeps only the content of the body element, with CRLF line ends, decodes
 		// &nbsp; to U+00A0, points inline images at its attachment URLs, with a token, and keeps scripts, iframes and
 		// comments.
 		{"HTML email with a layout table and a quote",

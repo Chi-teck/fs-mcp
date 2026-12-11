@@ -16,8 +16,9 @@ import (
 //
 //   - Dropped with their content: head, script, style, template, title, comments, and the elements whose content
 //     the parser keeps as raw text (iframe, noembed, noframes, noscript, plaintext, textarea, xmp).
-//   - p, div, br, h1–h6, li, tr, table, blockquote, pre and hr start new lines; a br on an empty line, and an empty
-//     block other than li and blockquote, give a blank line. Whitespace collapses to one space, except inside pre.
+//   - p, div, br, h1–h6, li, table and its rows, blockquote, pre and hr start new lines; a br on an empty line,
+//     and an empty block other than li and blockquote, give a blank line. Whitespace collapses to one space,
+//     except inside pre.
 //   - List items start with "- " or "1. "; a nested list is indented by two spaces. A table row's cells are joined
 //     with " | ", empty cells left out. A blockquote's lines start with "> ". A line shows the prefixes of at most
 //     20 nested quotes and list items.
@@ -172,7 +173,7 @@ func (c *converter) link(n *html.Node) {
 	}
 	text := textOf(n)
 	if t := strings.TrimSpace(text); t == href || t == u {
-		// The URL in place of the text, keeping the whitespace around it.
+		// The URL in place of the text, keeping the surrounding whitespace.
 		c.w.text(strings.Replace(text, t, u, 1))
 		return
 	}

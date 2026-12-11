@@ -74,7 +74,7 @@ func TestMain(m *testing.M) {
 func runMain(stdout *bytes.Buffer, env ...string) *exec.Cmd {
 	cmd := exec.Command(os.Args[0]) // no arguments: main refuses any
 	cmd.Env = append(env, "RUN_MAIN_FOR_TEST=1")
-	// Under go test -cover, a child without GOCOVERDIR prints a warning to stderr at exit.
+	// With go test -cover, a child without GOCOVERDIR prints a warning to stderr at exit.
 	if dir := os.Getenv("GOCOVERDIR"); dir != "" {
 		cmd.Env = append(cmd.Env, "GOCOVERDIR="+dir)
 	}
@@ -99,7 +99,7 @@ func TestStartupFailures(t *testing.T) {
 	tests := []struct {
 		name  string
 		setup func(*fakeapi.Server) (url, key string)
-		want  string // the line after "fs-mcp: "; a ... in it stands for any text
+		want  string // the line without its "fs-mcp:" prefix; a ... in it stands for any text
 	}{
 		{"global key", func(f *fakeapi.Server) (string, string) {
 			f.Override("GET /api/users/me", fakeapi.Respond(501, `{"message":"Made-up refusal of the Global API Key","_embedded":{"errors":[]}}`))

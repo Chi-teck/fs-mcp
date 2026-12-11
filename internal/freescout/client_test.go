@@ -428,7 +428,7 @@ func TestCancel(t *testing.T) {
 	time.AfterFunc(50*time.Millisecond, cancel)
 	start := time.Now()
 	_, err := newClient(fake).Me(ctx)
-	wantFailure(t, err, 0, "The request to FreeScout was cancelled.")
+	wantFailure(t, err, 0, "The request to FreeScout was canceled.")
 	if d := time.Since(start); d > 2*time.Second {
 		t.Errorf("the call took %v", d)
 	}
@@ -448,7 +448,7 @@ func TestConcurrent(t *testing.T) {
 			ctx := t.Context()
 			me, err := c.Me(ctx)
 			if err == nil && me.ID != 7 {
-				err = fmt.Errorf("Me returned user %d", me.ID)
+				err = fmt.Errorf("c.Me returned user %d", me.ID)
 			}
 			if err == nil {
 				var users []User
@@ -459,7 +459,7 @@ func TestConcurrent(t *testing.T) {
 			if err == nil {
 				var data []byte
 				if data, err = c.Download(ctx, "/storage/attachment/1/2/3/receipt.txt"+fileURLToken, 1<<20); err == nil && !bytes.Equal(data, fake.Files["/storage/attachment/1/2/3/receipt.txt"]) {
-					err = errors.New("Download returned other bytes")
+					err = errors.New("c.Download returned other bytes")
 				}
 			}
 			errs <- err

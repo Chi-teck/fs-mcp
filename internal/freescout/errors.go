@@ -14,7 +14,7 @@ import (
 // key, the Basic auth password, a request header or a query string.
 type Error struct {
 	// Status is the HTTP status of FreeScout's answer, or 0 when none came: a network failure, a timeout, a
-	// cancelled call, or a request that could not be built.
+	// canceled call, or a request that could not be built.
 	Status int
 	msg    string
 }
@@ -108,7 +108,7 @@ func transportError(ctx context.Context, err error, limit time.Duration) *Error 
 	case context.DeadlineExceeded:
 		return timeoutError(limit)
 	case context.Canceled:
-		return &Error{0, "The request to FreeScout was cancelled."}
+		return &Error{0, "The request to FreeScout was canceled."}
 	}
 	return &Error{0, "Cannot reach FreeScout: " + err.Error()}
 }

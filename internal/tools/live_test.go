@@ -143,7 +143,7 @@ func found(noun string) *regexp.Regexp {
 }
 
 var (
-	// timeLine is a time line in the zone TestMain sets.
+	// timeLine matches a Created or Updated line, with the time in the zone TestMain sets.
 	timeLine     = regexp.MustCompile(`^(Created|Updated): [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+09:00$`)
 	idLine       = regexp.MustCompile(`^ID: [0-9]+$`)
 	customerLine = regexp.MustCompile(`^Customer: .*<([^<>]+)> \(ID: ([1-9][0-9]*)\)$`)
@@ -247,7 +247,7 @@ func TestLiveGetCustomer(t *testing.T) {
 	if lines[0] != "ID: "+customerID {
 		t.Error("the first line is not the customer's ID line")
 	}
-	line := regexp.MustCompile(`^([A-Z][A-Za-z ]*: .*|Notes:|  .*|)$`)
+	line := regexp.MustCompile(`^([A-Z][A-Za-z ]*: .*|Notes:| {2}.*|)$`)
 	for i, l := range lines {
 		if !line.MatchString(l) {
 			t.Errorf("line %d is not a field or a note line", i+1)
@@ -323,7 +323,7 @@ func TestLiveGetConversation(t *testing.T) {
 	if countMatches(lines, regexp.MustCompile(`^Threads: [1-9][0-9]* \((oldest first|page 1 of [1-9][0-9]*, oldest first)\)$`)) != 1 {
 		t.Error("no single Threads line")
 	}
-	line := regexp.MustCompile(`^(---|[A-Z][A-Za-z ]*: .*|Body:|  .*|)$`)
+	line := regexp.MustCompile(`^(---|[A-Z][A-Za-z ]*: .*|Body:| {2}.*|)$`)
 	quoted, inBody := false, false
 	for i, l := range lines {
 		if !line.MatchString(l) {
@@ -479,8 +479,8 @@ func TestLiveDownloadAttachment(t *testing.T) {
 // add threads to, and the only one they write to.
 const writeFixtureCustomer = "fs-mcp-write-test@example.com"
 
-// headerLine returns the value of the first line of a get_conversation result that starts with key and ": ", before
-// the first thread; "" when there is none.
+// headerLine returns the value of the first line "key: value" of a get_conversation result, before the first thread;
+// "" when there is none.
 func headerLine(text, key string) string {
 	header, _, _ := strings.Cut(text, "\n---\n")
 	for _, l := range strings.Split(header, "\n") {

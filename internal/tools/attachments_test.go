@@ -68,7 +68,7 @@ func sent(t *testing.T, fake *fakeapi.Server) freescout.NewThread {
 }
 
 // watchFIFO makes a test fail rather than hang when the code under test opens the FIFO at path and waits for a
-// writer, which would block the call, and the session's cleanup after it, until go test's timeout. After 5 s it
+// writer, which would block the call, and the session's cleanup after it, until the go test timeout. After 5 s it
 // fails the test and opens the FIFO for writing, which lets the waiting open return. Call the result when the call
 // is over.
 func watchFIFO(t *testing.T, path string) (stop func() bool) {

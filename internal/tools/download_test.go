@@ -467,7 +467,7 @@ func TestDownloadAttachmentLimits(t *testing.T) {
 		})
 	}
 
-	t.Run("cancelled", func(t *testing.T) {
+	t.Run("canceled", func(t *testing.T) {
 		dir := tempFolder(t)
 		fake := fakeapi.New(t)
 		started := make(chan struct{})
@@ -491,7 +491,7 @@ func TestDownloadAttachmentLimits(t *testing.T) {
 		}()
 		_, err = h.downloadAttachment(ctx, downloadAttachmentArgs{ConversationID: 1042, AttachmentID: 71})
 		var e *freescout.Error
-		if !errors.As(err, &e) || err.Error() != "The request to FreeScout was cancelled." {
+		if !errors.As(err, &e) || err.Error() != "The request to FreeScout was canceled." {
 			t.Errorf("got %v", err)
 		}
 		if got := tree(t, dir); len(got) != 0 {
