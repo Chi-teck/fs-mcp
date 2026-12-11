@@ -84,6 +84,24 @@ func countMatches(lines []string, re *regexp.Regexp) int {
 	return n
 }
 
+// matchLines checks that a tool's answer has one line per pattern and that each line matches its pattern, and returns
+// each line's submatches. It stops the test at the first failure, which names the line number, never the line.
+func matchLines(t *testing.T, tool, text string, patterns []string) [][]string {
+	t.Helper()
+	lines := strings.Split(text, "\n")
+	if len(lines) != len(patterns) {
+		t.Fatalf("%s: %d lines, want %d", tool, len(lines), len(patterns))
+	}
+	matches := make([][]string, len(lines))
+	for i, p := range patterns {
+		matches[i] = regexp.MustCompile(p).FindStringSubmatch(lines[i])
+		if matches[i] == nil {
+			t.Fatalf("%s: line %d does not match %s", tool, i+1, p)
+		}
+	}
+	return matches
+}
+
 // TestLiveListMailboxes checks the shape of the mailbox list on the test instance; it prints nothing from it.
 func TestLiveListMailboxes(t *testing.T) {
 	cs, _ := liveServer(t)
@@ -452,19 +470,10 @@ func TestLiveDownloadAttachment(t *testing.T) {
 	want := fixtureAttachment(t, "receipt.txt")
 	text := liveCall(t, cs, "download_attachment", map[string]any{"conversation_id": idArg, "attachment_id": attachmentArg}, false)
 	saved := dir + "/" + id + "/" + attachment + "-receipt.txt"
-	lines := strings.Split(text, "\n")
-	patterns := []string{
+	matchLines(t, "download_attachment", text, []string{
 		"^ID: " + attachment + "$", `^File name: receipt\.txt$`, `^MIME type: text/plain$`, "^Size: " + regexp.QuoteMeta(sizeText(int64(len(want)))) + "$",
 		"^Thread: [1-9][0-9]*$", "^Conversation: " + id + "$", "^Saved to: " + regexp.QuoteMeta(saved) + "$",
-	}
-	if len(lines) != len(patterns) {
-		t.Fatalf("%d lines, want %d", len(lines), len(patterns))
-	}
-	for i, p := range patterns {
-		if !regexp.MustCompile(p).MatchString(lines[i]) {
-			t.Errorf("line %d does not match %s", i+1, p)
-		}
-	}
+	})
 	if strings.Contains(text, "token") || strings.Contains(text, "?id=") {
 		t.Error("the output holds a part of a file URL")
 	}
@@ -529,20 +538,7 @@ func TestLiveWrites(t *testing.T) {
 			"reply", "a reply.", "active"},
 	} {
 		w.args["conversation_id"] = idArg
-		lines := strings.Split(liveCall(t, cs, w.tool, w.args, true), "\n")
-		if len(lines) != len(w.lines) {
-			t.Fatalf("%s: %d lines, want %d", w.tool, len(lines), len(w.lines))
-		}
-		var threadID string
-		for i, p := range w.lines {
-			m := regexp.MustCompile(p).FindStringSubmatch(lines[i])
-			if m == nil {
-				t.Fatalf("%s: line %d does not match %s", w.tool, i+1, p)
-			}
-			if i == 0 {
-				threadID = m[1]
-			}
-		}
+		threadID := matchLines(t, w.tool, liveCall(t, cs, w.tool, w.args, true), w.lines)[0][1]
 
 		// The conversation keeps its CC list; a note and a draft leave its status alone.
 		after := read()
@@ -624,20 +620,7 @@ func TestLiveAttachments(t *testing.T) {
 	} {
 		w.args["conversation_id"] = idArg
 		w.args["attachments"] = attachments
-		lines := strings.Split(liveCall(t, cs, w.tool, w.args, true), "\n")
-		if len(lines) != len(w.lines) {
-			t.Fatalf("%s: %d lines, want %d", w.tool, len(lines), len(w.lines))
-		}
-		var threadID string
-		for i, p := range w.lines {
-			m := regexp.MustCompile(p).FindStringSubmatch(lines[i])
-			if m == nil {
-				t.Fatalf("%s: line %d does not match %s", w.tool, i+1, p)
-			}
-			if i == 0 {
-				threadID = m[1]
-			}
-		}
+		threadID := matchLines(t, w.tool, liveCall(t, cs, w.tool, w.args, true), w.lines)[0][1]
 		threadIDs[w.tool] = threadID
 
 		// The new thread, read back by its ID, lists both files.
@@ -736,19 +719,10 @@ func TestLiveUpdateConversation(t *testing.T) {
 		args["add_tags"] = []string{liveTag}
 	}
 
-	lines := strings.Split(liveCall(t, cs, "update_conversation", args, true), "\n")
-	want := []string{
+	matchLines(t, "update_conversation", liveCall(t, cs, "update_conversation", args, true), []string{
 		"^Conversation " + id + ` updated\.$`,
 		"^Changed: status " + regexp.QuoteMeta(status+" → "+newStatus+"; assignee "+oldAssignee+" → "+newAssigneeText+"; tags "+tagVerb+": "+liveTag) + `\.$`,
-	}
-	if len(lines) != len(want) {
-		t.Fatalf("update_conversation: %d lines, want %d", len(lines), len(want))
-	}
-	for i, p := range want {
-		if !regexp.MustCompile(p).MatchString(lines[i]) {
-			t.Errorf("update_conversation: line %d does not match %s", i+1, p)
-		}
-	}
+	})
 
 	// Each change, read back.
 	after := read()
