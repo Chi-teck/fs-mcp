@@ -96,7 +96,7 @@ func checkText(text string) error {
 	return nil
 }
 
-// readConversation reads conversation id before a write. A failure here is definite: nothing was written.
+// readConversation reads conversation id before writing to it. A failure here is definite: nothing was written.
 func (h *handlers) readConversation(ctx context.Context, id int) (freescout.Conversation, error) {
 	var c freescout.Conversation
 	if err := h.client.Get(ctx, "conversations/"+strconv.Itoa(id), nil, &c); err != nil {
@@ -107,7 +107,7 @@ func (h *handlers) readConversation(ctx context.Context, id int) (freescout.Conv
 
 // addThread adds t to conversation id and returns the new thread. A 404 is restated as for every tool.
 // A failure that leaves the outcome unknown says that FreeScout may have added the thread anyway (what, such as "the
-// reply may have been sent"), so that the model checks before it repeats a write. Such a failure is one without an
+// reply may have been sent"), so that the model checks before it writes again. Such a failure is one without an
 // answer (a timeout, a canceled call, a dropped connection), a server error, or a success without the thread. A 413
 // for a thread with attachments says that the files are too large for this server: the web server or PHP in front of
 // FreeScout refused the request's size.

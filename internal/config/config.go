@@ -32,7 +32,7 @@ const (
 
 // Load reads the FS_MCP_* variables through getenv and validates them. main passes os.Getenv; tests pass their own
 // function, so the variables of the shell running them never matter. An empty variable counts as unset.
-// The error names every problem on one line, joined with "; ". No message repeats the API key, the Basic auth
+// The error names every problem on one line, joined with semicolons. No message repeats the API key, the Basic auth
 // password or the URL's credentials.
 func Load(getenv func(string) string) (Config, error) {
 	var c Config

@@ -263,7 +263,7 @@ func TestLoadFolder(t *testing.T) {
 			{"home", home, home, " must not be your home folder"},
 			{"symlink to home", symlink(t, home, filepath.Join(tmp, "link")), home, " must not be your home folder"},
 			{
-				"home behind a symlink", home, symlink(t, home, filepath.Join(tmp, "homelink")),
+				"home behind a symlink", home, symlink(t, home, filepath.Join(tmp, "home-link")),
 				" must not be your home folder",
 			},
 		}

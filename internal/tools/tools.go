@@ -204,7 +204,7 @@ type restated struct {
 func (r *restated) Error() string { return r.text }
 func (r *restated) Unwrap() error { return r.err }
 
-// restate replaces the text of a 404 with notFound. Other failures pass unchanged: a 403 keeps FreeScout's own
+// restate replaces the text of a 404 error with notFound. Other failures pass unchanged: a 403 keeps FreeScout's own
 // message, which names the cause (API access turned off for the key's owner, a read-only key, a mailbox or
 // conversation the key or its owner cannot reach), and the 401 sentences are the client's.
 func restate(err error, notFound string) error {

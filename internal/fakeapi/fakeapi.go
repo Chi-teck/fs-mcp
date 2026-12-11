@@ -1,4 +1,4 @@
-// Package fakeapi is a fake FreeScout API for tests: an httptest server on 127.0.0.1 that serves made-up data the
+// Package fakeapi is a fake FreeScout API for tests: a test HTTP server on 127.0.0.1 that serves made-up data the
 // way FreeScout does, records every request, and answers as a test tells it to.
 package fakeapi
 
@@ -39,19 +39,19 @@ type Server struct {
 	// Made-up data, served as FreeScout serves it.
 	Me    map[string]any   // GET /api/users/me
 	Users []map[string]any // GET /api/users, paged
-	// Mailboxes is GET /api/mailboxes, paged; a userId parameter is recorded, not applied.
+	// Mailboxes serve GET /api/mailboxes, paged; a userId parameter is recorded, not applied.
 	Mailboxes []map[string]any
-	// Folders is GET /api/mailboxes/{id}/folders by mailbox ID, paged. A mailbox without an entry answers 404, as
+	// Folders serve GET /api/mailboxes/{id}/folders by mailbox ID, paged. A mailbox without an entry answers 404, as
 	// FreeScout does for an unknown mailbox.
 	Folders map[int][]map[string]any
-	// Conversations is GET /api/conversations, paged under "conversations", and GET /api/conversations/{id}, found
+	// Conversations serve GET /api/conversations, paged under "conversations", and GET /api/conversations/{id}, found
 	// by its "id", which must be an int; another ID answers 404. Of the list's filters only number is applied; the
 	// others, the sort and embed are recorded, not applied: a conversation always comes with its _embedded data.
 	// POST /api/conversations/{id}/threads answers as FreeScout does: 201 and the new thread, NewThreadID, by user 7,
 	// to the conversation's customer and with the request's cc. PUT /api/conversations/{id} and PUT
-	// /api/conversations/{id}/tags answer 204 with no body. None of them changes a conversation: tests read the request.
+	// /api/conversations/{id}/tags answer 204 No Content. None of them changes a conversation: tests read the request.
 	Conversations []map[string]any
-	// Customers is GET /api/customers, paged under "customers" (filters recorded, not applied), and
+	// Customers serve GET /api/customers, paged under "customers" (filters recorded, not applied), and
 	// GET /api/customers/{id}, found by its "id", which must be an int. Another ID answers 404, as FreeScout does.
 	Customers []map[string]any
 	Files     map[string][]byte // attachment files by URL path, served whatever the query
@@ -362,9 +362,8 @@ func Respond(status int, body string) http.Handler {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	r.Body = io.NopCloser(bytes.NewReader(body))
-	u := *r.URL
 	s.mu.Lock()
-	s.requests = append(s.requests, Request{Method: r.Method, URL: &u, Header: r.Header.Clone(), Body: body})
+	s.requests = append(s.requests, Request{Method: r.Method, URL: new(*r.URL), Header: r.Header.Clone(), Body: body})
 	s.mu.Unlock()
 
 	if s.Delay > 0 {
