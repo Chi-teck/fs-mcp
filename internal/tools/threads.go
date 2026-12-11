@@ -113,12 +113,13 @@ func (h *handlers) readConversation(ctx context.Context, id int) (freescout.Conv
 // FreeScout refused the request's size.
 func (h *handlers) addThread(ctx context.Context, id int, t freescout.NewThread, what string) (freescout.Thread, error) {
 	created, err := h.client.CreateThread(ctx, id, t)
-	var e *freescout.Error
-	if errors.As(err, &e) && (e.Status == 0 || e.Status >= 500 || e.Status/100 == 2) {
-		return created, &restated{strings.TrimSuffix(err.Error(), ".") + "; " + what + " anyway: check with get_conversation before trying again.", err}
-	}
-	if errors.As(err, &e) && e.Status == http.StatusRequestEntityTooLarge && len(t.Attachments) > 0 {
-		return created, &restated{"The attachments are too large for this FreeScout server (413).", err}
+	if e, ok := errors.AsType[*freescout.Error](err); ok {
+		if e.Status == 0 || e.Status >= 500 || e.Status/100 == 2 {
+			return created, &restated{strings.TrimSuffix(err.Error(), ".") + "; " + what + " anyway: check with get_conversation before trying again.", err}
+		}
+		if e.Status == http.StatusRequestEntityTooLarge && len(t.Attachments) > 0 {
+			return created, &restated{"The attachments are too large for this FreeScout server (413).", err}
+		}
 	}
 	if err != nil {
 		return created, restate(err, conversationNotFound(id))

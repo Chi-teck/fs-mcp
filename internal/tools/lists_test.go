@@ -34,7 +34,7 @@ func requests(fake *fakeapi.Server) []string {
 // count returns how many lines of text equal line.
 func count(text, line string) int {
 	n := 0
-	for _, l := range strings.Split(text, "\n") {
+	for l := range strings.SplitSeq(text, "\n") {
 		if l == line {
 			n++
 		}
@@ -103,7 +103,7 @@ func TestListMailboxesPaging(t *testing.T) {
 	fake = fakeapi.New(t)
 	fake.Mailboxes = fake.Mailboxes[:1]
 	var folders []map[string]any
-	for i := 0; i < 148; i++ {
+	for i := range 148 {
 		folders = append(folders, map[string]any{"id": 2000 + i, "name": "Mine", "userId": 1000 + i, "activeCount": 0, "totalCount": 0})
 	}
 	folders = append(folders,
@@ -257,7 +257,7 @@ Job title: Support agent`
 func TestListUsersPaging(t *testing.T) {
 	fake := fakeapi.New(t)
 	fake.Users = nil
-	for i := 0; i < 120; i++ {
+	for i := range 120 {
 		id := 200 - i // user 7 is among the last 20
 		if i >= 110 {
 			id = 7 + (119 - i)

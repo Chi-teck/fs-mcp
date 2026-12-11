@@ -54,7 +54,7 @@ func block(b *strings.Builder, key, value string) {
 		return
 	}
 	b.WriteString(key + ":\n")
-	for _, line := range strings.Split(value, "\n") {
+	for line := range strings.SplitSeq(value, "\n") {
 		if line != "" {
 			b.WriteString("  " + line)
 		}

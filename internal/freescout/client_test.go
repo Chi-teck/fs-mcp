@@ -35,8 +35,8 @@ func newBasicClient(fake *fakeapi.Server) *Client {
 // failure checks that err is an *Error whose text holds nothing a request carried, and returns it.
 func failure(t *testing.T, err error) *Error {
 	t.Helper()
-	var e *Error
-	if !errors.As(err, &e) {
+	e, ok := errors.AsType[*Error](err)
+	if !ok {
 		t.Fatalf("got %v, want an *Error", err)
 	}
 	token := base64.StdEncoding.EncodeToString([]byte(basicUser + ":" + basicPassword))

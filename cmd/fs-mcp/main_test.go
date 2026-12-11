@@ -133,8 +133,7 @@ func TestStartupFailures(t *testing.T) {
 			cmd := runMain(&stdout, "FS_MCP_URL="+url, "FS_MCP_API_KEY="+key)
 			cmd.Stderr = &stderr
 			err := cmd.Run()
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
 				t.Errorf("want exit status 1, got %v", err)
 			}
 			if stdout.Len() != 0 {
@@ -326,8 +325,8 @@ func TestFolderCannotBeOpened(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			cmd := runMain(&stdout, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, variable+"="+dir)
 			cmd.Stderr = &stderr
-			var exit *exec.ExitError
-			if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			err = cmd.Run()
+			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
 				t.Errorf("want exit status 1, got %v", err)
 			}
 			if want := "fs-mcp: " + variable + " cannot be opened: open " + dir + ": permission denied\n"; stderr.String() != want {

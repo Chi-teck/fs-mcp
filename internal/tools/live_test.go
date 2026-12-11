@@ -166,9 +166,9 @@ func checkList(t *testing.T, text, noun string) []string {
 func liveCustomer(t *testing.T, cs *mcp.ClientSession) (customerID, mailboxID, address string) {
 	t.Helper()
 	text := liveCall(t, cs, "search_conversations", map[string]any{"limit": 25}, true)
-	for _, record := range strings.Split(text, "\n---\n") {
+	for record := range strings.SplitSeq(text, "\n---\n") {
 		var customer, mailbox []string
-		for _, l := range strings.Split(record, "\n") {
+		for l := range strings.SplitSeq(record, "\n") {
 			if m := customerLine.FindStringSubmatch(l); m != nil {
 				customer = m
 			}
@@ -279,7 +279,7 @@ func findFixture(t *testing.T, cs *mcp.ClientSession, customer, file string) (id
 	_, record, _ := strings.Cut(found, "\n---\n")
 	record, _, _ = strings.Cut(record, "\n---\n")
 	var carriesCustomer bool
-	for _, l := range strings.Split(record, "\n") {
+	for l := range strings.SplitSeq(record, "\n") {
 		if v, ok := strings.CutPrefix(l, "ID: "); ok && id == "" {
 			id = v
 		}
@@ -439,7 +439,7 @@ func TestLiveDownloadAttachment(t *testing.T) {
 	conversation := liveCall(t, cs, "get_conversation", map[string]any{"conversation_id": idArg}, false)
 	var attachment string
 	attachmentLine := regexp.MustCompile(`^Attachment: receipt\.txt \(ID: ([1-9][0-9]*), `)
-	for _, l := range strings.Split(conversation, "\n") {
+	for l := range strings.SplitSeq(conversation, "\n") {
 		if m := attachmentLine.FindStringSubmatch(l); m != nil {
 			attachment = m[1]
 		}
@@ -483,7 +483,7 @@ const writeFixtureCustomer = "fs-mcp-write-test@example.com"
 // "" when there is none.
 func headerLine(text, key string) string {
 	header, _, _ := strings.Cut(text, "\n---\n")
-	for _, l := range strings.Split(header, "\n") {
+	for l := range strings.SplitSeq(header, "\n") {
 		if v, ok := strings.CutPrefix(l, key+": "); ok {
 			return v
 		}
@@ -676,7 +676,7 @@ func TestLiveUpdateConversation(t *testing.T) {
 	}
 	tagNames := func(header string) []string {
 		var names []string
-		for _, n := range strings.Split(headerLine(header, "Tags"), ", ") {
+		for n := range strings.SplitSeq(headerLine(header, "Tags"), ", ") {
 			if n != "" {
 				names = append(names, strings.ToLower(n))
 			}

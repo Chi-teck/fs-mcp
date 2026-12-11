@@ -84,8 +84,7 @@ search:
 	}
 	data, err := h.client.Download(ctx, att.FileURL, maxDownload)
 	if err != nil {
-		var e *freescout.Error
-		if errors.As(err, &e) && e.Status == http.StatusNotFound {
+		if e, ok := errors.AsType[*freescout.Error](err); ok && e.Status == http.StatusNotFound {
 			return "", &restated{fmt.Sprintf("The file of attachment %d is missing on the FreeScout server (404).", a.AttachmentID), err}
 		}
 		// A 403 here means a file name or token that does not match, not the key's rights: restate would misname it.
@@ -96,8 +95,7 @@ search:
 	name := filepath.Join(dir, strconv.Itoa(a.AttachmentID)+"-"+fileName(att.FileName))
 	path := filepath.Join(h.downloads.Name(), name)
 	if err := saveFile(h.downloads, dir, name, data); err != nil {
-		var pe *fs.PathError
-		if errors.As(err, &pe) {
+		if pe, ok := errors.AsType[*fs.PathError](err); ok {
 			err = pe.Err // the sentence names the path itself
 		}
 		return "", fmt.Errorf("Cannot save attachment %d to %s: %v.", a.AttachmentID, path, err)

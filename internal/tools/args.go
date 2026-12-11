@@ -32,15 +32,15 @@ func prop(s *jsonschema.Schema, name string) *jsonschema.Schema {
 // ids makes each named argument an ID: an integer of at least 1, so that no argument can change a request path.
 func ids(s *jsonschema.Schema, names ...string) {
 	for _, name := range names {
-		prop(s, name).Minimum = jsonschema.Ptr(1.0)
+		prop(s, name).Minimum = new(1.0)
 	}
 }
 
 // between limits an integer argument to min..max; a value out of range is refused, never clamped.
 func between(s *jsonschema.Schema, name string, min, max int) {
 	p := prop(s, name)
-	p.Minimum = jsonschema.Ptr(float64(min))
-	p.Maximum = jsonschema.Ptr(float64(max))
+	p.Minimum = new(float64(min))
+	p.Maximum = new(float64(max))
 }
 
 // length limits a string argument, or each item of a list argument, to min..max characters, not bytes.
@@ -49,8 +49,8 @@ func length(s *jsonschema.Schema, name string, min, max int) {
 	if p.Items != nil {
 		p = p.Items
 	}
-	p.MinLength = jsonschema.Ptr(min)
-	p.MaxLength = jsonschema.Ptr(max)
+	p.MinLength = new(min)
+	p.MaxLength = new(max)
 }
 
 // enum limits a string argument, or each item of a list argument, to values.
@@ -67,8 +67,8 @@ func enum(s *jsonschema.Schema, name string, values ...string) {
 // items limits a list argument to min..max items.
 func items(s *jsonschema.Schema, name string, min, max int) {
 	p := prop(s, name)
-	p.MinItems = jsonschema.Ptr(min)
-	p.MaxItems = jsonschema.Ptr(max)
+	p.MinItems = new(min)
+	p.MaxItems = new(max)
 }
 
 // assigneeArg makes an argument an assignee: me, nobody or a user ID.

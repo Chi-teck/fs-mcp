@@ -179,11 +179,10 @@ func errorResult(sentence string) *mcp.CallToolResult {
 // failure, or "failed" for a failure without an answer (network error, timeout, cancellation) or a refusal of the
 // tool's own.
 func outcome(err error) string {
-	var e *freescout.Error
-	switch {
-	case err == nil:
+	if err == nil {
 		return "ok"
-	case errors.As(err, &e) && e.Status != 0:
+	}
+	if e, ok := errors.AsType[*freescout.Error](err); ok && e.Status != 0 {
 		return "HTTP " + strconv.Itoa(e.Status)
 	}
 	return "failed"
@@ -209,8 +208,7 @@ func (r *restated) Unwrap() error { return r.err }
 // message, which names the cause (API access turned off for the key's owner, a read-only key, a mailbox or
 // conversation the key or its owner cannot reach), and the 401 sentences are the client's.
 func restate(err error, notFound string) error {
-	var e *freescout.Error
-	if errors.As(err, &e) && e.Status == http.StatusNotFound {
+	if e, ok := errors.AsType[*freescout.Error](err); ok && e.Status == http.StatusNotFound {
 		return &restated{notFound, err}
 	}
 	return err

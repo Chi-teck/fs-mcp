@@ -490,8 +490,7 @@ func TestDownloadAttachmentLimits(t *testing.T) {
 			cancel()
 		}()
 		_, err = h.downloadAttachment(ctx, downloadAttachmentArgs{ConversationID: 1042, AttachmentID: 71})
-		var e *freescout.Error
-		if !errors.As(err, &e) || err.Error() != "The request to FreeScout was canceled." {
+		if _, ok := errors.AsType[*freescout.Error](err); !ok || err.Error() != "The request to FreeScout was canceled." {
 			t.Errorf("got %v", err)
 		}
 		if got := tree(t, dir); len(got) != 0 {

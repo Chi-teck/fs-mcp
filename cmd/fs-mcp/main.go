@@ -104,8 +104,7 @@ func checkKey(client *freescout.Client) (freescout.User, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), startupLimit)
 	defer cancel()
 	me, err := client.Me(ctx)
-	var e *freescout.Error
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*freescout.Error](err); ok {
 		switch e.Status {
 		case http.StatusNotImplemented: // what the Global API Key gets
 			return me, errors.New("FS_MCP_API_KEY must be a personal API key, not the Global API Key (501)")

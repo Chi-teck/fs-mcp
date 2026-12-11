@@ -274,7 +274,7 @@ func TestSearchConversationsPaging(t *testing.T) {
 	fake := fakeapi.New(t)
 	template := fake.Conversations[0]
 	fake.Conversations = nil
-	for i := 0; i < 60; i++ {
+	for i := range 60 {
 		c := maps.Clone(template)
 		c["id"], c["number"] = 2000+i, 2000+i
 		fake.Conversations = append(fake.Conversations, c)

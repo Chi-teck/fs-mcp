@@ -88,9 +88,8 @@ func customerRecord(b *strings.Builder, c freescout.Customer) {
 func (h *handlers) getCustomer(ctx context.Context, a getCustomerArgs) (string, error) {
 	var c freescout.Customer
 	if err := h.client.Get(ctx, "customers/"+strconv.Itoa(a.CustomerID), nil, &c); err != nil {
-		var e *freescout.Error
 		// FreeScout answers 403 for a customer that the customer visibility setting hides from a regular user.
-		if errors.As(err, &e) && (e.Status == http.StatusForbidden || e.Status == http.StatusNotFound) {
+		if e, ok := errors.AsType[*freescout.Error](err); ok && (e.Status == http.StatusForbidden || e.Status == http.StatusNotFound) {
 			return "", &restated{fmt.Sprintf("Customer %d not found, or not visible to you (%d).", a.CustomerID, e.Status), err}
 		}
 		return "", err

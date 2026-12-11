@@ -132,8 +132,7 @@ func attachError(path string, err error) error {
 	if errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("Cannot attach %s: no such file in the upload folder.", path)
 	}
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		err = pe.Err // the sentence names the path as given
 	}
 	return fmt.Errorf("Cannot attach %s: %v.", path, err)
