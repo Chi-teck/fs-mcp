@@ -44,7 +44,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err) // one line, exit status 1
 	}
-	attachments, err := openFolder("FS_MCP_ATTACHMENT_DIR", cfg.AttachmentDir)
+	attachments, err := openFolder("FS_MCP_UPLOAD_ROOT", cfg.AttachmentDir)
 	if err != nil {
 		log.Fatal(err) // one line, exit status 1
 	}
@@ -63,7 +63,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	context.AfterFunc(ctx, stop)
-	log.Printf("started %s as user %d; attachment folder: %s; download folder: %s",
+	log.Printf("started %s as user %d; upload folder: %s; download folder: %s",
 		v, me.ID, orOff(cfg.AttachmentDir), orOff(cfg.DownloadDir))
 
 	// Run ends when the client closes stdin, or after a signal once the calls in progress have finished.

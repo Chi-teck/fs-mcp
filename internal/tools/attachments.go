@@ -1,6 +1,6 @@
 package tools
 
-// The files that drafts and replies attach. They come only from the attachment folder, through the handle main
+// The files that drafts and replies attach. They come only from the upload folder, through the handle main
 // opened at startup, so that no "..", absolute path or symlink, even one created later, leads outside: replies go to
 // people outside the company, and a customer's email could ask the model to attach ~/.ssh/… or a project's .env. The
 // folder limits which files the server reads; it does not stop the model from putting text it has into a reply. Hard
@@ -39,12 +39,12 @@ var errTooLarge = errors.New("The attachments are larger than the 20 MB limit in
 // in, or that attaching is off.
 func attachmentSentence(attachments *os.Root) string {
 	if attachments == nil {
-		return "Attachments are off: the server has no attachment folder."
+		return "Attachments are off: the server has no upload folder."
 	}
 	return "Attachments: paths of files in " + attachments.Name() + ", at most 10 files and 20 MB in all."
 }
 
-// readAttachments checks the files at paths, relative to the attachment folder or absolute under it, then reads them
+// readAttachments checks the files at paths, relative to the upload folder or absolute under it, then reads them
 // through the folder's handle, all before any request: the first problem fails the call and nothing is sent. No
 // paths give no files, whether attaching is on or off.
 func (h *handlers) readAttachments(paths []string) ([]freescout.NewAttachment, error) {
@@ -52,7 +52,7 @@ func (h *handlers) readAttachments(paths []string) ([]freescout.NewAttachment, e
 		return nil, nil
 	}
 	if h.attachments == nil {
-		return nil, errors.New("Attachments are off: FS_MCP_ATTACHMENT_DIR is not set.")
+		return nil, errors.New("Attachments are off: FS_MCP_UPLOAD_ROOT is not set.")
 	}
 	dir := h.attachments.Name()
 	names := make([]string, len(paths))
@@ -64,7 +64,7 @@ func (h *handlers) readAttachments(paths []string) ([]freescout.NewAttachment, e
 			// symlink left in it is the handle's to refuse.
 			var ok bool
 			if name, ok = strings.CutPrefix(path, dir+string(filepath.Separator)); !ok {
-				return nil, fmt.Errorf("Cannot attach %s: it is not in the attachment folder %s.", path, dir)
+				return nil, fmt.Errorf("Cannot attach %s: it is not in the upload folder %s.", path, dir)
 			}
 		}
 		// Stat rather than open: opening a FIFO would wait for a writer.
@@ -130,7 +130,7 @@ func readAttachment(root *os.Root, path, name string, limit int64) ([]byte, erro
 // symlink that leads outside the folder.
 func attachError(path string, err error) error {
 	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("Cannot attach %s: no such file in the attachment folder.", path)
+		return fmt.Errorf("Cannot attach %s: no such file in the upload folder.", path)
 	}
 	var pe *fs.PathError
 	if errors.As(err, &pe) {

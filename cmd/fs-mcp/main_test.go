@@ -166,7 +166,7 @@ func TestServeUntilStdinCloses(t *testing.T) {
 	}
 	fake := fakeapi.New(t)
 	var stdout, stderr bytes.Buffer
-	cmd := runMain(&stdout, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_ATTACHMENT_DIR="+dir)
+	cmd := runMain(&stdout, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_UPLOAD_ROOT="+dir)
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		t.Errorf("want exit status 0, got %v", err)
@@ -174,7 +174,7 @@ func TestServeUntilStdinCloses(t *testing.T) {
 	if stdout.Len() != 0 {
 		t.Errorf("stdout holds %d bytes", stdout.Len())
 	}
-	want := fmt.Sprintf("fs-mcp: started %s as user 7; attachment folder: %s; download folder: off\n", testVersion(), dir)
+	want := fmt.Sprintf("fs-mcp: started %s as user 7; upload folder: %s; download folder: off\n", testVersion(), dir)
 	if stderr.String() != want {
 		t.Errorf("stderr:\n%s", stderr.String())
 	}
@@ -240,7 +240,7 @@ func TestFoldersThroughMain(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := fakeapi.New(t)
-	cmd := runMain(nil, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_DOWNLOAD_DIR="+link, "FS_MCP_ATTACHMENT_DIR="+attachDir)
+	cmd := runMain(nil, "FS_MCP_URL="+fake.URL, "FS_MCP_API_KEY="+fakeapi.APIKey, "FS_MCP_DOWNLOAD_DIR="+link, "FS_MCP_UPLOAD_ROOT="+attachDir)
 	cmd.Stdout = nil // read through a pipe
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -300,7 +300,7 @@ func TestFoldersThroughMain(t *testing.T) {
 	if a := answers[3].Result; len(a.Content) != 1 || a.IsError || !strings.Contains(a.Content[0].Text, "\nAttachments: notes.txt (15 B)\n") {
 		t.Errorf("the draft's answer: %+v", a)
 	}
-	if want := "attachment folder: " + attachDir + "; download folder: " + dir + "\n"; !strings.Contains(stderr.String(), want) || strings.Contains(stderr.String(), "token") {
+	if want := "upload folder: " + attachDir + "; download folder: " + dir + "\n"; !strings.Contains(stderr.String(), want) || strings.Contains(stderr.String(), "token") {
 		t.Errorf("stderr:\n%s", stderr.String())
 	}
 }
@@ -311,7 +311,7 @@ func TestFolderCannotBeOpened(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root opens any folder")
 	}
-	for _, variable := range []string{"FS_MCP_ATTACHMENT_DIR", "FS_MCP_DOWNLOAD_DIR"} {
+	for _, variable := range []string{"FS_MCP_UPLOAD_ROOT", "FS_MCP_DOWNLOAD_DIR"} {
 		t.Run(variable, func(t *testing.T) {
 			dir, err := filepath.EvalSymlinks(t.TempDir())
 			if err != nil {

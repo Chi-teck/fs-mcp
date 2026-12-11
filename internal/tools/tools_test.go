@@ -189,8 +189,8 @@ func TestToolsList(t *testing.T) {
 		server, _, _ := newServer(t, newClient(fakeapi.New(t)))
 		checkToolsList(t, server, map[string]string{
 			"download_attachment": "Downloading attachments is off: the server has no download folder.",
-			"create_draft":        createDraftDescription + " Attachments are off: the server has no attachment folder.",
-			"send_reply":          sendReplyDescription + " Attachments are off: the server has no attachment folder.",
+			"create_draft":        createDraftDescription + " Attachments are off: the server has no upload folder.",
+			"send_reply":          sendReplyDescription + " Attachments are off: the server has no upload folder.",
 		})
 	})
 	t.Run("folders on", func(t *testing.T) {
@@ -205,10 +205,10 @@ func TestToolsList(t *testing.T) {
 		fake := fakeapi.New(t)
 		cfg, err := config.Load(func(name string) string {
 			return map[string]string{
-				"FS_MCP_URL":            fake.URL,
-				"FS_MCP_API_KEY":        fakeapi.APIKey,
-				"FS_MCP_ATTACHMENT_DIR": filepath.Join(links, "0"),
-				"FS_MCP_DOWNLOAD_DIR":   filepath.Join(links, "1"),
+				"FS_MCP_URL":          fake.URL,
+				"FS_MCP_API_KEY":      fakeapi.APIKey,
+				"FS_MCP_UPLOAD_ROOT":  filepath.Join(links, "0"),
+				"FS_MCP_DOWNLOAD_DIR": filepath.Join(links, "1"),
 			}[name]
 		})
 		if err != nil {

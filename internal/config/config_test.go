@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	attVar = "FS_MCP_ATTACHMENT_DIR"
+	attVar = "FS_MCP_UPLOAD_ROOT"
 	dlVar  = "FS_MCP_DOWNLOAD_DIR"
 )
 
@@ -143,9 +143,9 @@ const (
 	msgKeySpace      = "FS_MCP_API_KEY must not contain whitespace"
 	msgUserNoPass    = "FS_MCP_BASIC_AUTH_USER is set but FS_MCP_BASIC_AUTH_PASSWORD is not: set both or neither"
 	msgPassNoUser    = "FS_MCP_BASIC_AUTH_PASSWORD is set but FS_MCP_BASIC_AUTH_USER is not: set both or neither"
-	msgSameFolders   = "FS_MCP_ATTACHMENT_DIR and FS_MCP_DOWNLOAD_DIR must be different folders"
-	msgDownloadInAtt = "FS_MCP_DOWNLOAD_DIR must not be inside FS_MCP_ATTACHMENT_DIR"
-	msgAttInDownload = "FS_MCP_ATTACHMENT_DIR must not be inside FS_MCP_DOWNLOAD_DIR"
+	msgSameFolders   = "FS_MCP_UPLOAD_ROOT and FS_MCP_DOWNLOAD_DIR must be different folders"
+	msgDownloadInAtt = "FS_MCP_DOWNLOAD_DIR must not be inside FS_MCP_UPLOAD_ROOT"
+	msgAttInDownload = "FS_MCP_UPLOAD_ROOT must not be inside FS_MCP_DOWNLOAD_DIR"
 )
 
 func TestLoadURL(t *testing.T) {
@@ -296,9 +296,9 @@ func TestLoadFolderPair(t *testing.T) {
 		att, dl, msg string
 	}{
 		{"same path", att, att, msgSameFolders},
-		{"download is a symlink to the attachment folder", att, toAtt, msgSameFolders},
+		{"download is a symlink to the upload folder", att, toAtt, msgSameFolders},
 		{"download inside attachment", att, attSub, msgDownloadInAtt},
-		{"download is a symlink into the attachment folder", att, toAttSub, msgDownloadInAtt},
+		{"download is a symlink into the upload folder", att, toAttSub, msgDownloadInAtt},
 		{"attachment inside download", dlSub, dl, msgAttInDownload},
 		{"attachment is a symlink into the download folder", toDlSub, dl, msgAttInDownload},
 	}

@@ -26,8 +26,8 @@ type Config struct {
 }
 
 const (
-	attachmentDirVar = "FS_MCP_ATTACHMENT_DIR"
-	downloadDirVar   = "FS_MCP_DOWNLOAD_DIR"
+	uploadRootVar  = "FS_MCP_UPLOAD_ROOT"
+	downloadDirVar = "FS_MCP_DOWNLOAD_DIR"
 )
 
 // Load reads the FS_MCP_* variables through getenv and validates them. main passes os.Getenv; tests pass their own
@@ -58,7 +58,7 @@ func Load(getenv func(string) string) (Config, error) {
 
 	home := homeDir()
 	var problem string
-	c.AttachmentDir, problem = checkFolder(attachmentDirVar, getenv(attachmentDirVar), home)
+	c.AttachmentDir, problem = checkFolder(uploadRootVar, getenv(uploadRootVar), home)
 	if problem != "" {
 		problems = append(problems, problem)
 	}
@@ -71,11 +71,11 @@ func Load(getenv func(string) string) (Config, error) {
 	if a, d := c.AttachmentDir, c.DownloadDir; a != "" && d != "" {
 		switch {
 		case a == d:
-			problems = append(problems, "FS_MCP_ATTACHMENT_DIR and FS_MCP_DOWNLOAD_DIR must be different folders")
+			problems = append(problems, "FS_MCP_UPLOAD_ROOT and FS_MCP_DOWNLOAD_DIR must be different folders")
 		case strings.HasPrefix(d, a+string(filepath.Separator)):
-			problems = append(problems, "FS_MCP_DOWNLOAD_DIR must not be inside FS_MCP_ATTACHMENT_DIR")
+			problems = append(problems, "FS_MCP_DOWNLOAD_DIR must not be inside FS_MCP_UPLOAD_ROOT")
 		case strings.HasPrefix(a, d+string(filepath.Separator)):
-			problems = append(problems, "FS_MCP_ATTACHMENT_DIR must not be inside FS_MCP_DOWNLOAD_DIR")
+			problems = append(problems, "FS_MCP_UPLOAD_ROOT must not be inside FS_MCP_DOWNLOAD_DIR")
 		}
 	}
 

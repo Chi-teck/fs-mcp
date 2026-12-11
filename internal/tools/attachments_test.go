@@ -20,7 +20,7 @@ import (
 	"github.com/Chi-teck/fs-mcp/internal/freescout"
 )
 
-// attachmentSession connects a session to a server over fake whose attachment folder is dir, and returns it with
+// attachmentSession connects a session to a server over fake whose upload folder is dir, and returns it with
 // what the server logs.
 func attachmentSession(t *testing.T, fake *fakeapi.Server, dir string) (*mcp.ClientSession, *bytes.Buffer) {
 	t.Helper()
@@ -221,7 +221,7 @@ func TestAttachmentsRefused(t *testing.T) {
 		isFIFO = "Cannot attach fifo: not a regular file."
 		large  = "The attachments are larger than the 20 MB limit in all."
 	)
-	missing := "Cannot attach missing.txt: no such file in the attachment folder."
+	missing := "Cannot attach missing.txt: no such file in the upload folder."
 	linkEscape := "Cannot attach link.txt: " + escape + "."
 	makeFIFO := func(t *testing.T, dir, _ string) {
 		if err := syscall.Mkfifo(filepath.Join(dir, "fifo"), 0o600); err != nil {
@@ -248,18 +248,18 @@ func TestAttachmentsRefused(t *testing.T) {
 		name  string
 		place func(t *testing.T, dir, out string) // sets the folder up; "after startup" cases run it after the server starts
 		after bool
-		off   bool // a server without an attachment folder
+		off   bool // a server without an upload folder
 		paths []string
 		want  string // {DIR} and {OUT} stand for the two folders
 		fifo  bool
 		noLog bool // the SDK refuses the call before the tool runs: no log line
 	}{
-		{name: "off", off: true, paths: []string{"notes.txt"}, want: "Attachments are off: FS_MCP_ATTACHMENT_DIR is not set."},
-		{name: "absolute outside", paths: []string{"{OUT}/secret"}, want: "Cannot attach {OUT}/secret: it is not in the attachment folder {DIR}."},
+		{name: "off", off: true, paths: []string{"notes.txt"}, want: "Attachments are off: FS_MCP_UPLOAD_ROOT is not set."},
+		{name: "absolute outside", paths: []string{"{OUT}/secret"}, want: "Cannot attach {OUT}/secret: it is not in the upload folder {DIR}."},
 		{name: "absolute in a sibling named like the folder", place: func(t *testing.T, dir, _ string) {
 			mustMkdir(t, dir+"2")
 			mustWrite(t, filepath.Join(dir+"2", "secret"), []byte("made-up secret"))
-		}, paths: []string{"{DIR}2/secret"}, want: "Cannot attach {DIR}2/secret: it is not in the attachment folder {DIR}."},
+		}, paths: []string{"{DIR}2/secret"}, want: "Cannot attach {DIR}2/secret: it is not in the upload folder {DIR}."},
 		{name: "dot dot", paths: []string{"../outside/secret"}, want: "Cannot attach ../outside/secret: " + escape + "."},
 		{name: "absolute with dot dot", paths: []string{"{DIR}/../outside/secret"}, want: "Cannot attach {DIR}/../outside/secret: " + escape + "."},
 		{name: "relative symlink out, before", place: link("../outside/secret"), paths: []string{"link.txt"}, want: linkEscape},
@@ -270,7 +270,7 @@ func TestAttachmentsRefused(t *testing.T) {
 		{name: "directory", place: func(t *testing.T, dir, _ string) { mustMkdir(t, filepath.Join(dir, "docs")) }, paths: []string{"docs"}, want: "Cannot attach docs: not a regular file."},
 		{name: "FIFO", place: makeFIFO, paths: []string{"fifo"}, want: isFIFO, fifo: true},
 		{name: "missing", paths: []string{"missing.txt"}, want: missing},
-		{name: "missing folder", paths: []string{"nope/missing.txt"}, want: "Cannot attach nope/missing.txt: no such file in the attachment folder."},
+		{name: "missing folder", paths: []string{"nope/missing.txt"}, want: "Cannot attach nope/missing.txt: no such file in the upload folder."},
 		{name: "empty", place: func(t *testing.T, dir, _ string) { mustWrite(t, filepath.Join(dir, "empty.txt"), nil) }, paths: []string{"empty.txt"}, want: "Cannot attach empty.txt: the file is empty."},
 		{name: "unreadable", place: func(t *testing.T, dir, _ string) { lock(t, dir) }, paths: []string{"locked.txt"}, want: "Cannot attach locked.txt: permission denied."},
 		{name: "over 20 MB in all", place: func(t *testing.T, dir, _ string) {

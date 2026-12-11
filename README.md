@@ -50,7 +50,7 @@ conversation pending; FreeScout sends the email about 15 seconds later.
 | `FS_MCP_API_KEY`             | Your personal API key                                                              |
 | `FS_MCP_BASIC_AUTH_USER`     | Optional: user name for HTTP Basic authentication at a proxy in front of FreeScout |
 | `FS_MCP_BASIC_AUTH_PASSWORD` | Optional: its password; set both or neither                                        |
-| `FS_MCP_ATTACHMENT_DIR`      | Optional: folder to attach files from; if unset, attaching is off                  |
+| `FS_MCP_UPLOAD_ROOT`         | Optional: upload folder, where attached files come from; if unset, attaching is off |
 | `FS_MCP_DOWNLOAD_DIR`        | Optional: folder to download files to; if unset, downloading is off                |
 
 - `FS_MCP_URL` includes FreeScout's subfolder, if any (`https://example.com/helpdesk`), but not `/api`. Use `https`.
@@ -103,7 +103,7 @@ Use dedicated folders that only you can write to, never `/tmp`: another user cou
 send. They must be absolute paths to existing folders other than `/` and your home folder, and must not be the same
 folder or nested in one another. The server opens them once at startup; `..` and symlinks cannot lead outside them.
 
-**Sending.** The `create_draft` and `send_reply` tools take `attachments`, a list of paths inside the attachment
+**Sending.** The `create_draft` and `send_reply` tools take `attachments`, a list of paths inside the upload
 folder. Each message can carry at most 10 regular, non-empty files, 20 MB in total; if one file fails, nothing is
 sent. Symlinks work only if they are relative and stay inside the folder; hard links and mounts are not detected.
 Files travel base64-encoded, so FreeScout must accept requests of about 30 MB (nginx's `client_max_body_size`, PHP's
@@ -124,7 +124,7 @@ The main threat is prompt injection: a customer email written to steer the model
 - Attachment download URLs work without a key, so they never reach the model; links to the FreeScout host in message
   bodies lose their query strings.
 - There is no raw-API tool, which would get around per-tool permissions.
-- The attachment folder limits which files `fs-mcp` reads, not what the model puts in a reply.
+- The upload folder limits which files `fs-mcp` reads, not what the model puts in a reply.
 
 The key and the Basic authentication password never appear in output, logs or errors. Redirects are refused, so
 requests go only to the host of `FS_MCP_URL`. API responses are capped at 32 MB. There are no caches, background work

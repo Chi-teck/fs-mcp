@@ -8,7 +8,7 @@ package tools
 // included, so a thread sent without the current list would empty it. A draft is treated as a reply and makes the
 // conversation pending unless it carries a status, so the draft sends the current one.
 //
-// Drafts and replies may carry files from the attachment folder (see attachments.go), sent in the same request.
+// Drafts and replies may carry files from the upload folder (see attachments.go), sent in the same request.
 
 import (
 	"context"
@@ -51,14 +51,14 @@ type addNoteArgs struct {
 type createDraftArgs struct {
 	ConversationID int      `json:"conversation_id" jsonschema:"Conversation"`
 	Text           string   `json:"text" jsonschema:"Reply text, HTML"`
-	Attachments    []string `json:"attachments,omitempty" jsonschema:"File paths in the attachment folder"`
+	Attachments    []string `json:"attachments,omitempty" jsonschema:"File paths in the upload folder"`
 }
 
 type sendReplyArgs struct {
 	ConversationID int      `json:"conversation_id" jsonschema:"Conversation"`
 	Text           string   `json:"text" jsonschema:"Reply text, HTML"`
 	Status         *string  `json:"status,omitempty" jsonschema:"Conversation status after the reply"`
-	Attachments    []string `json:"attachments,omitempty" jsonschema:"File paths in the attachment folder"`
+	Attachments    []string `json:"attachments,omitempty" jsonschema:"File paths in the upload folder"`
 }
 
 // textSchema returns the input schema of a tool that adds text to a conversation, its argument rules added.

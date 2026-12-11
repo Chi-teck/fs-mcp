@@ -28,7 +28,7 @@ const instructions = "Tools for customer support in the FreeScout help desk. You
 
 // NewServer returns fs-mcp's MCP server, named fs-mcp with version, with every tool added. It offers tools only
 // and restricts none: limits come from the API key's permissions and the client's per-tool permissions. me is the
-// acting user, the API key's owner; attachments is the attachment folder's handle, nil when attaching is off;
+// acting user, the API key's owner; attachments is the upload folder's handle, nil when attaching is off;
 // downloads is the download folder's handle, nil when downloading is off. Every call is logged to logger.
 func NewServer(version string, client *freescout.Client, me freescout.User, attachments, downloads *os.Root, logger *log.Logger) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "fs-mcp", Version: version}, &mcp.ServerOptions{
@@ -121,7 +121,7 @@ func NewServer(version string, client *freescout.Client, me freescout.User, atta
 type handlers struct {
 	client      *freescout.Client
 	me          freescout.User
-	attachments *os.Root // the attachment folder; nil when attaching is off
+	attachments *os.Root // the upload folder; nil when attaching is off
 	downloads   *os.Root // the download folder; nil when downloading is off
 }
 
