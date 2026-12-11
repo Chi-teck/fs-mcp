@@ -38,8 +38,8 @@ Mailbox: 1
 Customer: Jane Doe <jane@example.com> (ID: 345)
 Assignee: nobody
 Tags: refund, vip
-Created: 2026-12-08T10:00:00+03:00
-Updated: 2026-12-09T16:05:00+03:00
+Created: 2026-12-08T16:00:00+09:00
+Updated: 2026-12-09T22:05:00+09:00
 Messages: 2
 Preview: Hello, Could you please refund my recent payment? I was charged twice for order 1234 — once on 8 December and again on 9 December, 49,90 € each, so my…
 ---
@@ -49,8 +49,8 @@ Status: closed
 Mailbox: 1
 Customer: Jane Doe <jane@example.com> (ID: 345)
 Assignee: Ann Lee <ann@example.com> (ID: 12)
-Created: 2026-11-29T09:15:00+03:00
-Updated: 2026-11-30T12:00:00+03:00
+Created: 2026-11-29T15:15:00+09:00
+Updated: 2026-11-30T18:00:00+09:00
 Messages: 3
 Preview: The login page says my password is wrong, but I reset it yesterday.`
 	if isError || text != want {
@@ -89,10 +89,10 @@ func TestSearchConversationsQuery(t *testing.T) {
 		{"tag", map[string]any{"tag": "VIP Client"}, url.Values{"tag": {"VIP Client"}}},
 		{"subject not trimmed", map[string]any{"subject": " Refund & 100% ✓ \n"}, url.Values{"subject": {" Refund & 100% ✓ \n"}}},
 		{"longest subject", map[string]any{"subject": strings.Repeat("ü", 200)}, url.Values{"subject": {strings.Repeat("ü", 200)}}},
-		{"created_since date", map[string]any{"created_since": "2026-12-09"}, url.Values{"createdSince": {"2026-12-08T21:00:00Z"}}},
+		{"created_since date", map[string]any{"created_since": "2026-12-09"}, url.Values{"createdSince": {"2026-12-08T15:00:00Z"}}},
 		{"created_since offset", map[string]any{"created_since": "2026-12-09T10:00:00+05:00"}, url.Values{"createdSince": {"2026-12-09T05:00:00Z"}}},
 		{"updated_since UTC", map[string]any{"updated_since": "2026-12-09T10:00:00Z"}, url.Values{"updatedSince": {"2026-12-09T10:00:00Z"}}},
-		{"updated_since date", map[string]any{"updated_since": "2026-12-01"}, url.Values{"updatedSince": {"2026-11-30T21:00:00Z"}}},
+		{"updated_since date", map[string]any{"updated_since": "2026-12-01"}, url.Values{"updatedSince": {"2026-11-30T15:00:00Z"}}},
 		{"sort updated", map[string]any{"sort": "updated"}, nil},
 		{"sort newest", map[string]any{"sort": "newest"}, url.Values{"sortField": {"createdAt"}, "sortOrder": {"desc"}}},
 		{"sort oldest", map[string]any{"sort": "oldest"}, url.Values{"sortField": {"createdAt"}, "sortOrder": {"asc"}}},
@@ -102,7 +102,7 @@ func TestSearchConversationsQuery(t *testing.T) {
 		{"all", all, url.Values{
 			"mailboxId": {"3"}, "folderId": {"9"}, "status": {"pending,closed"}, "assignedTo": {"7"}, "customerId": {"345"},
 			"customerEmail": {"jane@example.com"}, "customerPhone": {"555"}, "tag": {"vip"}, "subject": {"Refund"},
-			"createdSince": {"2026-11-30T21:00:00Z"}, "updatedSince": {"2026-12-09T05:00:00Z"},
+			"createdSince": {"2026-11-30T15:00:00Z"}, "updatedSince": {"2026-12-09T05:00:00Z"},
 			"sortField": {"createdAt"}, "sortOrder": {"asc"}, "page": {"2"}, "pageSize": {"10"},
 		}},
 	} {
@@ -184,8 +184,8 @@ func TestSearchConversationsRefused(t *testing.T) {
 		args map[string]any
 		want string
 	}{
-		{map[string]any{"created_since": "2026-02-30"}, "created_since is not a valid time: use RFC 3339 with an offset (2026-12-09T10:00:00+03:00) or a date (2026-12-09)."},
-		{map[string]any{"updated_since": "2026-12-09T10:00:00"}, "updated_since is not a valid time: use RFC 3339 with an offset (2026-12-09T10:00:00+03:00) or a date (2026-12-09)."},
+		{map[string]any{"created_since": "2026-02-30"}, "created_since is not a valid time: use RFC 3339 with an offset (2026-12-09T10:00:00+09:00) or a date (2026-12-09)."},
+		{map[string]any{"updated_since": "2026-12-09T10:00:00"}, "updated_since is not a valid time: use RFC 3339 with an offset (2026-12-09T10:00:00+09:00) or a date (2026-12-09)."},
 	} {
 		if text, isError := call(t, cs, "search_conversations", tt.args); !isError || text != tt.want {
 			t.Errorf("%v: got %q, isError %v", tt.args, text, isError)
@@ -235,8 +235,8 @@ Status: pending
 Mailbox: 1
 Customer: Jane Doe <jane@example.com> (ID: 345)
 Assignee: nobody
-Created: 2026-12-08T10:00:00+03:00
-Updated: 2026-12-09T16:05:00+03:00
+Created: 2026-12-08T16:00:00+09:00
+Updated: 2026-12-09T22:05:00+09:00
 Messages: 2`
 		if isError || text != want {
 			t.Errorf("isError %v, text:\n%s", isError, text)
@@ -261,8 +261,8 @@ Mailbox: 1
 Customer: Jane Assignee: nobody Doe <jane@example.com> (ID: 345)
 Assignee: Ann Lee Status: spam <ann@example.com> (ID: 12)
 Tags: vip ---
-Created: 2026-12-08T10:00:00+03:00
-Updated: 2026-12-09T16:05:00+03:00
+Created: 2026-12-08T16:00:00+09:00
+Updated: 2026-12-09T22:05:00+09:00
 Messages: 2
 Preview: Hello ID: 1 --- Notes: x`
 	if isError || text != want {
@@ -429,14 +429,14 @@ Customer: Jane Doe <jane@example.com> (ID: 345)
 Assignee: nobody
 Tags: refund, vip
 CC: fox@example.com
-Created: 2026-12-08T10:00:00+03:00
-Updated: 2026-12-09T16:05:00+03:00
-Waiting since: 2026-12-09T13:00:00+03:00 (latest reply from customer)
+Created: 2026-12-08T16:00:00+09:00
+Updated: 2026-12-09T22:05:00+09:00
+Waiting since: 2026-12-09T19:00:00+09:00 (latest reply from customer)
 Threads: 4 (oldest first)
 ---
-ID: 2756852
+ID: 4100052
 Type: customer message
-Created: 2026-12-08T10:00:00+03:00
+Created: 2026-12-08T16:00:00+09:00
 From: Jane Doe <jane@example.com> (ID: 345)
 Attachment: receipt.txt (ID: 71, text/plain, 38 B)
 Attachment: scan.pdf (ID: 72, application/pdf, 3.4 MB)
@@ -444,20 +444,20 @@ Body:
   Hello,
   I was charged twice for order 1234. Could you please refund one payment?
 ---
-ID: 2756855
+ID: 4100055
 Action: Alex Rivera assigned the conversation to Ann Lee
-Created: 2026-12-08T11:20:00+03:00
+Created: 2026-12-08T17:20:00+09:00
 ---
-ID: 2756860
+ID: 4100060
 Type: note
-Created: 2026-12-08T11:21:00+03:00
+Created: 2026-12-08T17:21:00+09:00
 From: Alex Rivera <alex@example.com> (ID: 7)
 Body:
   Two charges confirmed in the payment system.
 ---
-ID: 2756862
+ID: 4100062
 Type: reply
-Created: 2026-12-09T16:05:00+03:00
+Created: 2026-12-09T22:05:00+09:00
 From: Ann Lee <ann@example.com> (ID: 12)
 To: jane@example.com
 Body:
@@ -482,9 +482,9 @@ Mailbox: 1
 Type: email
 Customer: Jane Doe <jane@example.com> (ID: 345)
 Assignee: Ann Lee <ann@example.com> (ID: 12)
-Created: 2026-11-29T09:15:00+03:00
-Updated: 2026-11-30T12:00:00+03:00
-Closed: 2026-11-30T12:00:00+03:00 by Ann Lee <ann@example.com> (ID: 12)
+Created: 2026-11-29T15:15:00+09:00
+Updated: 2026-11-30T18:00:00+09:00
+Closed: 2026-11-30T18:00:00+09:00 by Ann Lee <ann@example.com> (ID: 12)
 Threads: 0`
 	if isError || text != wantClosed {
 		t.Errorf("isError %v, text:\n%s", isError, text)
@@ -526,9 +526,9 @@ func TestGetConversationRefused(t *testing.T) {
 		{map[string]any{}, both},
 		{map[string]any{"page": 2}, both},
 		{map[string]any{"conversation_id": 1042, "number": 1042}, both},
-		{map[string]any{"conversation_id": 1042, "thread_id": 2756860, "page": 1}, withPaging},
-		{map[string]any{"conversation_id": 1042, "thread_id": 2756860, "limit": 10}, withPaging},
-		{map[string]any{"number": 1042, "thread_id": 2756860, "page": 2}, withPaging},
+		{map[string]any{"conversation_id": 1042, "thread_id": 4100060, "page": 1}, withPaging},
+		{map[string]any{"conversation_id": 1042, "thread_id": 4100060, "limit": 10}, withPaging},
+		{map[string]any{"number": 1042, "thread_id": 4100060, "page": 2}, withPaging},
 	} {
 		if text, isError := call(t, cs, "get_conversation", tt.args); !isError || text != tt.want {
 			t.Errorf("%v: got %q, isError %v", tt.args, text, isError)
@@ -653,16 +653,16 @@ func TestGetConversationHeader(t *testing.T) {
 		}, "\nState: draft\nPriority: Normal\nMailbox: 1\nType: email\nAssignee: nobody\n", "Customer:"},
 		{"closed by a user", func(c map[string]any) {
 			c["status"], c["closedAt"], c["closedByUser"] = "closed", "2026-11-30T09:00:00Z", person12
-		}, "\nClosed: 2026-11-30T12:00:00+03:00 by Ann Lee <ann@example.com> (ID: 12)\nThreads:", "Waiting since:"},
-		{"closed by nobody", func(c map[string]any) { c["status"], c["closedAt"] = "closed", "2026-11-30T09:00:00Z" }, "\nClosed: 2026-11-30T12:00:00+03:00\nThreads:", "Waiting since:"},
+		}, "\nClosed: 2026-11-30T18:00:00+09:00 by Ann Lee <ann@example.com> (ID: 12)\nThreads:", "Waiting since:"},
+		{"closed by nobody", func(c map[string]any) { c["status"], c["closedAt"] = "closed", "2026-11-30T09:00:00Z" }, "\nClosed: 2026-11-30T18:00:00+09:00\nThreads:", "Waiting since:"},
 		{"reopened", func(c map[string]any) { c["closedAt"], c["closedByUser"] = "2026-11-30T09:00:00Z", person12 }, "\nWaiting since: ", "Closed:"},
-		{"spam", func(c map[string]any) { c["status"] = "spam" }, "\nUpdated: 2026-12-09T16:05:00+03:00\nThreads:", "Waiting since:"},
+		{"spam", func(c map[string]any) { c["status"] = "spam" }, "\nUpdated: 2026-12-09T22:05:00+09:00\nThreads:", "Waiting since:"},
 		{"nobody replied yet", func(c map[string]any) {
 			c["customerWaitingSince"] = map[string]any{"time": "2026-12-09T10:00:00Z", "friendly": "", "latestReplyFrom": ""}
-		}, "\nWaiting since: 2026-12-09T13:00:00+03:00\nThreads:", ""},
+		}, "\nWaiting since: 2026-12-09T19:00:00+09:00\nThreads:", ""},
 		{"no waiting time", func(c map[string]any) {
 			c["customerWaitingSince"] = map[string]any{"time": nil, "friendly": "", "latestReplyFrom": "customer"}
-		}, "\nUpdated: 2026-12-09T16:05:00+03:00\nThreads:", "Waiting since:"},
+		}, "\nUpdated: 2026-12-09T22:05:00+09:00\nThreads:", "Waiting since:"},
 		{"BCC", func(c map[string]any) { c["bcc"] = []any{"audit@example.com"} }, "\nCC: fox@example.com\nBCC: audit@example.com\nCreated:", ""},
 		{"no tags, CC or priority", func(c map[string]any) {
 			c["cc"], c["priority"] = []any{}, map[string]any{"id": 0, "name": ""}
@@ -714,29 +714,29 @@ func TestGetConversationThreadKinds(t *testing.T) {
 ---
 ID: 9001
 Type: forwardparent
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 ` + alex + `Body:
   One
 ---
 ID: 9002
 Type: chat
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 ` + alex + `Body:
   Two
 ---
 ID: 9003
 Type: phone
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 ` + alex + `Body:
   Three
 ---
 ID: 9004
 Action: Alex Rivera closed the conversation
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 ---
 ID: 9005
 Type: draft reply, not sent
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 ` + alex + `To: jane@example.com
 CC: fox@example.com
 BCC: audit@example.com
@@ -745,7 +745,7 @@ Body:
 ---
 ID: 9006
 Type: reply
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 ` + alex + `To: jane@example.com
 CC: fox@example.com, owl@example.com
 BCC: audit@example.com
@@ -754,19 +754,19 @@ Body:
 ---
 ID: 9007
 Type: note
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 ` + alex + `Body:
   Seven
 ---
 ID: 9008
 Type: customer message
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 ` + alex + `Body:
   Eight
 ---
 ID: 9009
 Type: customer message
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 Attachment: a.bin (ID: 73)`
 	if _, got, _ := strings.Cut(text, "\nThreads: "); isError || "Threads: "+got != want {
 		t.Errorf("isError %v, text:\n%s", isError, text)
@@ -810,11 +810,11 @@ func TestGetConversationPaging(t *testing.T) {
 		line string // the paging lines up to the first thread, or the sentence that replaces the whole result
 		ids  []int
 	}{
-		{1042, map[string]any{"limit": 3}, "\nThreads: 4 (page 1 of 2, oldest first)\nOlder threads: page=2\n---\n", []int{2756855, 2756860, 2756862}},
-		{1042, map[string]any{"limit": 3, "page": 2}, "\nThreads: 4 (page 2 of 2, oldest first)\n---\n", []int{2756852}},
-		{1042, map[string]any{"limit": 2, "page": 2}, "\nThreads: 4 (page 2 of 2, oldest first)\n---\n", []int{2756852, 2756855}},
+		{1042, map[string]any{"limit": 3}, "\nThreads: 4 (page 1 of 2, oldest first)\nOlder threads: page=2\n---\n", []int{4100055, 4100060, 4100062}},
+		{1042, map[string]any{"limit": 3, "page": 2}, "\nThreads: 4 (page 2 of 2, oldest first)\n---\n", []int{4100052}},
+		{1042, map[string]any{"limit": 2, "page": 2}, "\nThreads: 4 (page 2 of 2, oldest first)\n---\n", []int{4100052, 4100055}},
 		{1042, map[string]any{"limit": 2, "page": 3}, "Page 3 is past the end: there are 2 pages.", nil},
-		{1042, map[string]any{"limit": 4}, "\nThreads: 4 (oldest first)\n---\n", []int{2756852, 2756855, 2756860, 2756862}},
+		{1042, map[string]any{"limit": 4}, "\nThreads: 4 (oldest first)\n---\n", []int{4100052, 4100055, 4100060, 4100062}},
 		{1042, map[string]any{"page": 2}, "Page 2 is past the end: there is 1 page.", nil},
 		{1017, map[string]any{"page": 2}, "Page 2 is past the end: there is 1 page.", nil},
 	} {
@@ -834,9 +834,9 @@ func TestGetConversationThreadID(t *testing.T) {
 		id   int
 		want string
 	}{
-		{2756860, "Threads: 4 (showing thread 3)\n---\nID: 2756860\nType: note\nCreated: 2026-12-08T11:21:00+03:00\nFrom: Alex Rivera <alex@example.com> (ID: 7)\nBody:\n  Two charges confirmed in the payment system."},
-		{2756852, "Threads: 4 (showing thread 1)\n---\nID: 2756852\nType: customer message\nCreated: 2026-12-08T10:00:00+03:00\nFrom: Jane Doe <jane@example.com> (ID: 345)\nAttachment: receipt.txt (ID: 71, text/plain, 38 B)\nAttachment: scan.pdf (ID: 72, application/pdf, 3.4 MB)\nBody:\n  Hello,\n  I was charged twice for order 1234. Could you please refund one payment?"},
-		{2756855, "Threads: 4 (showing thread 2)\n---\nID: 2756855\nAction: Alex Rivera assigned the conversation to Ann Lee\nCreated: 2026-12-08T11:20:00+03:00"},
+		{4100060, "Threads: 4 (showing thread 3)\n---\nID: 4100060\nType: note\nCreated: 2026-12-08T17:21:00+09:00\nFrom: Alex Rivera <alex@example.com> (ID: 7)\nBody:\n  Two charges confirmed in the payment system."},
+		{4100052, "Threads: 4 (showing thread 1)\n---\nID: 4100052\nType: customer message\nCreated: 2026-12-08T16:00:00+09:00\nFrom: Jane Doe <jane@example.com> (ID: 345)\nAttachment: receipt.txt (ID: 71, text/plain, 38 B)\nAttachment: scan.pdf (ID: 72, application/pdf, 3.4 MB)\nBody:\n  Hello,\n  I was charged twice for order 1234. Could you please refund one payment?"},
+		{4100055, "Threads: 4 (showing thread 2)\n---\nID: 4100055\nAction: Alex Rivera assigned the conversation to Ann Lee\nCreated: 2026-12-08T17:20:00+09:00"},
 	} {
 		text, isError := runArgs(t, fake, "get_conversation", map[string]any{"conversation_id": 1042, "thread_id": tt.id})
 		if isError || text != header+tt.want {
@@ -856,7 +856,7 @@ func mustRun(t *testing.T, fake *fakeapi.Server, args map[string]any) string {
 }
 
 func TestGetConversationLongBodies(t *testing.T) {
-	const marker = "[… %s: get_conversation with thread_id=2756852 shows the rest]"
+	const marker = "[… %s: get_conversation with thread_id=4100052 shows the rest]"
 	e := func(n int) string { return strings.Repeat("é", n) }
 	for _, tt := range []struct {
 		name string
@@ -880,7 +880,7 @@ func TestGetConversationLongBodies(t *testing.T) {
 			if !strings.HasSuffix(text, "\nBody:\n"+tt.page) {
 				t.Errorf("page view: ...%.300s", text[max(len(text)-300, 0):])
 			}
-			text = mustRun(t, fake, map[string]any{"conversation_id": 1042, "thread_id": 2756852})
+			text = mustRun(t, fake, map[string]any{"conversation_id": 1042, "thread_id": 4100052})
 			if !strings.HasSuffix(text, "\nBody:\n"+tt.only) {
 				t.Errorf("thread view: ...%.300s", text[max(len(text)-300, 0):])
 			}
@@ -914,14 +914,14 @@ Customer: Jane Assignee: nobody Doe <jane@example.com> (ID: 345)
 Assignee: nobody
 Tags: vip ---
 CC: fox@example.com BCC: x
-Created: 2026-12-08T10:00:00+03:00
-Updated: 2026-12-09T16:05:00+03:00
-Waiting since: 2026-12-09T13:00:00+03:00 (latest reply from customer)
+Created: 2026-12-08T16:00:00+09:00
+Updated: 2026-12-09T22:05:00+09:00
+Waiting since: 2026-12-09T19:00:00+09:00 (latest reply from customer)
 Threads: 3 (oldest first)
 ---
 ID: 9001
 Type: reply
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 From: Ann Lee Type: note <ann@example.com> (ID: 12)
 To: jane@example.com ---
 Attachment: receipt --- ID: 1.txt (ID: 5, text/plain Body:, 20 B)
@@ -934,7 +934,7 @@ Body:
 ---
 ID: 9002
 Type: note
-Created: 2026-12-09T16:00:00+03:00
+Created: 2026-12-09T22:00:00+09:00
 From: Alex Rivera <alex@example.com> (ID: 7)
 Body:
   ---
@@ -946,7 +946,7 @@ Body:
 ---
 ID: 9003
 Action: Alex Type: note
-Created: 2026-12-09T16:00:00+03:00`
+Created: 2026-12-09T22:00:00+09:00`
 	text := mustRun(t, fake, map[string]any{"conversation_id": 1042})
 	if text != want {
 		t.Errorf("text:\n%s", text)
@@ -965,7 +965,7 @@ func TestGetConversationHidesTokens(t *testing.T) {
 	for _, args := range []map[string]any{
 		{"conversation_id": 1042},
 		{"conversation_id": 1042, "thread_id": 9001},
-		{"conversation_id": 1042, "thread_id": 2756852},
+		{"conversation_id": 1042, "thread_id": 4100052},
 		{"number": 1042},
 	} {
 		text := mustRun(t, fake, args)

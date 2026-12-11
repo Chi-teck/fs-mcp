@@ -18,7 +18,7 @@ import (
 )
 
 // NewThreadID is the ID of the thread that every POST /api/conversations/{id}/threads creates.
-const NewThreadID = 2756871
+const NewThreadID = 4100071
 
 // APIKey is the only API key the fake accepts.
 const APIKey = "fake-api-key-1f9c"
@@ -89,7 +89,7 @@ func New(t testing.TB) *Server {
 		Users: []map[string]any{
 			{"id": 7, "firstName": "Alex", "lastName": "Rivera", "email": "alex@example.com", "role": "user", "jobTitle": "Support agent"},
 			{"id": 12, "firstName": "Ann", "lastName": "Lee", "email": "ann@example.com", "role": "admin", "jobTitle": "Support lead"},
-			{"id": 33, "firstName": "Billing", "lastName": "Team", "email": "billing@example.com", "role": "user", "jobTitle": nil},
+			{"id": 40, "firstName": "Billing", "lastName": "Team", "email": "billing@example.com", "role": "user", "jobTitle": nil},
 		},
 		Mailboxes: []map[string]any{
 			{"id": 1, "name": "Support", "email": "support@example.com", "createdAt": "2026-01-05T09:00:00Z", "updatedAt": "2026-01-05T09:00:00Z"},
@@ -98,20 +98,20 @@ func New(t testing.TB) *Server {
 		Folders: map[int][]map[string]any{
 			1: {
 				folder(1, "Unassigned", 1, nil, 4, 12),
-				folder(457, "Mine", 20, 7, 0, 0),
-				folder(459, "Mine", 20, 12, 2, 30),
-				folder(458, "Starred", 25, 7, 0, 0),
+				folder(101, "Mine", 20, 7, 0, 0),
+				folder(103, "Mine", 20, 12, 2, 30),
+				folder(102, "Starred", 25, 7, 0, 0),
 				folder(2, "Drafts", 30, nil, 0, 1),
 				folder(3, "Assigned", 40, nil, 9, 340),
 				folder(4, "Closed", 60, nil, 0, 5120),
 				folder(5, "Spam", 80, nil, 0, 17),
 				folder(6, "Deleted", 70, nil, 0, 3),
-				folder(460, "Billing Team", 185, 33, 1, 8),
+				folder(104, "Billing Team", 185, 40, 1, 8),
 			},
 			2: {
 				folder(7, "Unassigned", 1, nil, 1, 2),
-				folder(461, "Mine", 20, 7, 0, 0),
-				folder(462, "Starred", 25, 7, 0, 0),
+				folder(105, "Mine", 20, 7, 0, 0),
+				folder(106, "Starred", 25, 7, 0, 0),
 				folder(8, "Drafts", 30, nil, 0, 0),
 				folder(9, "Assigned", 40, nil, 0, 4),
 				folder(10, "Closed", 60, nil, 0, 910),
@@ -136,16 +136,16 @@ func New(t testing.TB) *Server {
 				"bcc":                  []any{},
 				"customer":             person("customer", 345, "Jane", "Doe", "jane@example.com"),
 				"_embedded": map[string]any{"threads": []any{
-					withKeys(thread(2756862, "message", "2026-12-09T13:05:00Z", person("user", 12, "Ann", "Lee", "ann@example.com"),
+					withKeys(thread(4100062, "message", "2026-12-09T13:05:00Z", person("user", 12, "Ann", "Lee", "ann@example.com"),
 						"<p>Hello Jane,</p><p>&nbsp;</p><p>We have refunded the second payment.</p><blockquote>On 8 December Jane wrote:<br>I was charged twice for order 1234.</blockquote>"),
 						map[string]any{"to": []any{"jane@example.com"}}),
-					thread(2756860, "note", "2026-12-08T08:21:00Z", person("user", 7, "Alex", "Rivera", "alex@example.com"),
+					thread(4100060, "note", "2026-12-08T08:21:00Z", person("user", 7, "Alex", "Rivera", "alex@example.com"),
 						"Two charges confirmed in the payment system."),
-					withKeys(thread(2756855, "lineitem", "2026-12-08T08:20:00Z", person("user", 7, "Alex", "Rivera", "alex@example.com"), ""),
+					withKeys(thread(4100055, "lineitem", "2026-12-08T08:20:00Z", person("user", 7, "Alex", "Rivera", "alex@example.com"), ""),
 						map[string]any{"body": nil, "action": map[string]any{
 							"type": "changed-ticket-assignee", "text": "Alex Rivera assigned the conversation to Ann Lee", "associatedEntities": []any{},
 						}}),
-					withKeys(thread(2756852, "customer", "2026-12-08T07:00:00Z", person("customer", 345, "Jane", "Doe", "jane@example.com"),
+					withKeys(thread(4100052, "customer", "2026-12-08T07:00:00Z", person("customer", 345, "Jane", "Doe", "jane@example.com"),
 						"Hello,<br />\r\nI was charged twice for order 1234. Could you please refund one payment?<br />\r\n"),
 						map[string]any{"to": []any{"support@example.com"}, "_embedded": map[string]any{"attachments": []any{
 							map[string]any{"id": 71, "fileName": "receipt.txt", "fileUrl": "https://help.example.com/storage/attachment/1/2/3/receipt.txt?id=71&token=fake-token-71a", "mimeType": "text/plain", "size": 38},

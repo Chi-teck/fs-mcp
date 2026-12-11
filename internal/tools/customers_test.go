@@ -156,8 +156,8 @@ Social profiles: @janedoe (twitter)
 Address: 1 Main St, Springfield, 12345, US
 Notes:
   Prefers email.
-Created: 2025-03-01T09:00:00+03:00
-Updated: 2026-12-08T10:00:00+03:00`
+Created: 2025-03-01T15:00:00+09:00
+Updated: 2026-12-08T16:00:00+09:00`
 	if isError || text != want {
 		t.Errorf("isError %v, text:\n%s", isError, text)
 	}
@@ -170,7 +170,7 @@ func TestGetCustomerSparse(t *testing.T) {
 	fake := fakeapi.New(t)
 	fake.Customers = []map[string]any{kim()}
 	text, isError := runArgs(t, fake, "get_customer", map[string]any{"customer_id": 346})
-	const want = "ID: 346\nEmails: kim@example.com\nCreated: 2026-12-01T11:00:00+03:00\nUpdated: 2026-12-01T11:00:00+03:00"
+	const want = "ID: 346\nEmails: kim@example.com\nCreated: 2026-12-01T17:00:00+09:00\nUpdated: 2026-12-01T17:00:00+09:00"
 	if isError || text != want {
 		t.Errorf("isError %v, text:\n%s", isError, text)
 	}

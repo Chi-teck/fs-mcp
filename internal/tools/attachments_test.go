@@ -98,9 +98,9 @@ func TestAttachmentsSent(t *testing.T) {
 		want     freescout.NewThread
 		wantText string
 	}{
-		{"create_draft", draft, "Draft saved in conversation 1042 (thread 2756871); nothing was sent.\n" +
+		{"create_draft", draft, "Draft saved in conversation 1042 (thread 4100071); nothing was sent.\n" +
 			"Attachments: report.pdf (19 B), notes.txt (15 B), scan (15 B), readme (16 B), big.bin (20 MB)\nOpen it at {URL}/conversation/1042"},
-		{"send_reply", reply, "Reply sent in conversation 1042 (thread 2756871) to jane@example.com, cc fox@example.com; FreeScout emails it from its queue.\n" +
+		{"send_reply", reply, "Reply sent in conversation 1042 (thread 4100071) to jane@example.com, cc fox@example.com; FreeScout emails it from its queue.\n" +
 			"Attachments: report.pdf (19 B), notes.txt (15 B), scan (15 B), readme (16 B), big.bin (20 MB)"},
 	} {
 		t.Run(tt.tool, func(t *testing.T) {
@@ -165,7 +165,7 @@ func TestAttachmentsOutput(t *testing.T) {
 		fake := fakeapi.New(t)
 		cs, _ := attachmentSession(t, fake, dir)
 		text, isError := call(t, cs, "send_reply", map[string]any{"conversation_id": 1042, "text": "Hi", "status": "closed", "attachments": []string{"notes.txt"}})
-		const want = "Reply sent in conversation 1042 (thread 2756871) to jane@example.com, cc fox@example.com; FreeScout emails it from its queue.\n" +
+		const want = "Reply sent in conversation 1042 (thread 4100071) to jane@example.com, cc fox@example.com; FreeScout emails it from its queue.\n" +
 			"Attachments: notes.txt (15 B)\nStatus: closed."
 		if isError || text != want {
 			t.Errorf("got %q, isError %v, want %q", text, isError, want)
@@ -189,9 +189,9 @@ func TestAttachmentsOutput(t *testing.T) {
 		}{{"empty list", []string{}}, {"null", nil}} {
 			for _, tt := range []struct{ tool, wantBody, wantText string }{
 				{"create_draft", `{"type":"message","state":"draft","text":"Hi","user":7,"status":"closed"}`,
-					"Draft saved in conversation 1017 (thread 2756871); nothing was sent.\nOpen it at {URL}/conversation/1017"},
+					"Draft saved in conversation 1017 (thread 4100071); nothing was sent.\nOpen it at {URL}/conversation/1017"},
 				{"send_reply", `{"type":"message","text":"Hi","user":7}`,
-					"Reply sent in conversation 1017 (thread 2756871) to jane@example.com; FreeScout emails it from its queue."},
+					"Reply sent in conversation 1017 (thread 4100071) to jane@example.com; FreeScout emails it from its queue."},
 			} {
 				t.Run(folder+", "+list.name+", "+tt.tool, func(t *testing.T) {
 					fake := fakeapi.New(t)
@@ -406,7 +406,7 @@ func TestMimeType(t *testing.T) {
 
 // slowPost makes fake answer the thread request after 500 ms, or when the request is done.
 func slowPost(fake *fakeapi.Server) {
-	ok := fakeapi.Respond(201, `{"id":2756871}`)
+	ok := fakeapi.Respond(201, `{"id":4100071}`)
 	fake.Override("POST /api/conversations/{id}/threads", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-time.After(500 * time.Millisecond):
@@ -423,9 +423,9 @@ func TestAttachmentsLongTimeout(t *testing.T) {
 		tool, withoutFiles, withFiles string
 	}{
 		{"create_draft", "Cannot reach FreeScout: no answer within 1 s; the draft may have been saved anyway: check with get_conversation before trying again.",
-			"Draft saved in conversation 1042 (thread 2756871); nothing was sent.\nAttachments: notes.txt (15 B)\nOpen it at {URL}/conversation/1042"},
+			"Draft saved in conversation 1042 (thread 4100071); nothing was sent.\nAttachments: notes.txt (15 B)\nOpen it at {URL}/conversation/1042"},
 		{"send_reply", "Cannot reach FreeScout: no answer within 1 s; the reply may have been sent anyway: check with get_conversation before trying again.",
-			"Reply sent in conversation 1042 (thread 2756871); FreeScout emails it from its queue.\nAttachments: notes.txt (15 B)"},
+			"Reply sent in conversation 1042 (thread 4100071); FreeScout emails it from its queue.\nAttachments: notes.txt (15 B)"},
 	} {
 		for _, withFiles := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, with files %v", tt.tool, withFiles), func(t *testing.T) {

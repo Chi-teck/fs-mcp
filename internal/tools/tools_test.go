@@ -21,10 +21,10 @@ import (
 	"github.com/Chi-teck/fs-mcp/internal/freescout"
 )
 
-// TestMain runs the package's tests in a zone three hours east of UTC, so that every time the tools show or send is
+// TestMain runs the package's tests in a zone nine hours east of UTC, so that every time the tools show or send is
 // converted. time.Local is set before any test starts; setting TZ would not work, since Go reads it only once.
 func TestMain(m *testing.M) {
-	time.Local = time.FixedZone("UTC+3", 3*60*60)
+	time.Local = time.FixedZone("UTC+9", 9*60*60)
 	os.Exit(m.Run())
 }
 

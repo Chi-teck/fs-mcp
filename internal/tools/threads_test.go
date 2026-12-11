@@ -26,7 +26,7 @@ const (
 func TestWriteRequests(t *testing.T) {
 	longText := strings.Repeat("é", 100000)
 	cc := []any{"fox@example.com"}
-	const reply = "Reply sent in conversation 1042 (thread 2756871) to jane@example.com, cc fox@example.com; FreeScout emails it from its queue."
+	const reply = "Reply sent in conversation 1042 (thread 4100071) to jane@example.com, cc fox@example.com; FreeScout emails it from its queue."
 	for _, tt := range []struct {
 		name, tool string
 		args       map[string]any
@@ -35,16 +35,16 @@ func TestWriteRequests(t *testing.T) {
 	}{
 		{"note", "add_note", map[string]any{"conversation_id": 1042, "text": sentHTML},
 			map[string]any{"type": "note", "text": sentHTML, "user": 7.0, "cc": cc},
-			"Note added to conversation 1042 (thread 2756871)."},
+			"Note added to conversation 1042 (thread 4100071)."},
 		{"long note", "add_note", map[string]any{"conversation_id": 1042, "text": longText},
 			map[string]any{"type": "note", "text": longText, "user": 7.0, "cc": cc},
-			"Note added to conversation 1042 (thread 2756871)."},
+			"Note added to conversation 1042 (thread 4100071)."},
 		{"draft", "create_draft", map[string]any{"conversation_id": 1042, "text": sentHTML},
 			map[string]any{"type": "message", "state": "draft", "text": sentHTML, "user": 7.0, "status": "pending", "cc": cc},
-			"Draft saved in conversation 1042 (thread 2756871); nothing was sent.\nOpen it at {URL}/conversation/1042"},
+			"Draft saved in conversation 1042 (thread 4100071); nothing was sent.\nOpen it at {URL}/conversation/1042"},
 		{"long draft", "create_draft", map[string]any{"conversation_id": 1042, "text": longText},
 			map[string]any{"type": "message", "state": "draft", "text": longText, "user": 7.0, "status": "pending", "cc": cc},
-			"Draft saved in conversation 1042 (thread 2756871); nothing was sent.\nOpen it at {URL}/conversation/1042"},
+			"Draft saved in conversation 1042 (thread 4100071); nothing was sent.\nOpen it at {URL}/conversation/1042"},
 		{"reply", "send_reply", map[string]any{"conversation_id": 1042, "text": sentHTML},
 			map[string]any{"type": "message", "text": sentHTML, "user": 7.0, "cc": cc}, reply},
 		{"long reply", "send_reply", map[string]any{"conversation_id": 1042, "text": longText},
@@ -88,11 +88,11 @@ func TestWriteConversationWithoutCC(t *testing.T) {
 		wantBody string
 		wantText string
 	}{
-		{"add_note", `{"type":"note","text":"Hi","user":7}`, "Note added to conversation 1017 (thread 2756871)."},
+		{"add_note", `{"type":"note","text":"Hi","user":7}`, "Note added to conversation 1017 (thread 4100071)."},
 		{"create_draft", `{"type":"message","state":"draft","text":"Hi","user":7,"status":"closed"}`,
-			"Draft saved in conversation 1017 (thread 2756871); nothing was sent.\nOpen it at {URL}/conversation/1017"},
+			"Draft saved in conversation 1017 (thread 4100071); nothing was sent.\nOpen it at {URL}/conversation/1017"},
 		{"send_reply", `{"type":"message","text":"Hi","user":7}`,
-			"Reply sent in conversation 1017 (thread 2756871) to jane@example.com; FreeScout emails it from its queue."},
+			"Reply sent in conversation 1017 (thread 4100071) to jane@example.com; FreeScout emails it from its queue."},
 	} {
 		t.Run(tt.tool, func(t *testing.T) {
 			fake := fakeapi.New(t)
@@ -157,23 +157,23 @@ func TestWriteRefused(t *testing.T) {
 func TestSendReplyRecipients(t *testing.T) {
 	const tail = "; FreeScout emails it from its queue."
 	for _, tt := range []struct{ name, body, want string }{
-		{"one", `{"id":2756871,"to":["jane@example.com"]}`, " to jane@example.com" + tail},
-		{"several", `{"id":2756871,"to":["jane@example.com","lee@example.com"]}`, " to jane@example.com, lee@example.com" + tail},
-		{"to and cc", `{"id":2756871,"to":["jane@example.com"],"cc":["fox@example.com","kim@example.com"]}`,
+		{"one", `{"id":4100071,"to":["jane@example.com"]}`, " to jane@example.com" + tail},
+		{"several", `{"id":4100071,"to":["jane@example.com","lee@example.com"]}`, " to jane@example.com, lee@example.com" + tail},
+		{"to and cc", `{"id":4100071,"to":["jane@example.com"],"cc":["fox@example.com","kim@example.com"]}`,
 			" to jane@example.com, cc fox@example.com, kim@example.com" + tail},
-		{"cc only", `{"id":2756871,"cc":["fox@example.com"]}`, " cc fox@example.com" + tail},
-		{"empty to", `{"id":2756871,"to":[],"cc":[]}`, tail},
-		{"no to", `{"id":2756871}`, tail},
-		{"null to", `{"id":2756871,"to":null,"cc":null}`, tail},
-		{"indexed", `{"id":2756871,"to":{"0":"jane@example.com","2":"lee@example.com"},"cc":{"1":"fox@example.com"}}`,
+		{"cc only", `{"id":4100071,"cc":["fox@example.com"]}`, " cc fox@example.com" + tail},
+		{"empty to", `{"id":4100071,"to":[],"cc":[]}`, tail},
+		{"no to", `{"id":4100071}`, tail},
+		{"null to", `{"id":4100071,"to":null,"cc":null}`, tail},
+		{"indexed", `{"id":4100071,"to":{"0":"jane@example.com","2":"lee@example.com"},"cc":{"1":"fox@example.com"}}`,
 			" to jane@example.com, lee@example.com, cc fox@example.com" + tail},
-		{"line break", `{"id":2756871,"to":["jane@example.com\nStatus: closed."]}`, " to jane@example.com Status: closed." + tail},
+		{"line break", `{"id":4100071,"to":["jane@example.com\nStatus: closed."]}`, " to jane@example.com Status: closed." + tail},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			fake := fakeapi.New(t)
 			fake.Override("POST /api/conversations/{id}/threads", fakeapi.Respond(201, tt.body))
 			text, isError := runArgs(t, fake, "send_reply", map[string]any{"conversation_id": 1042, "text": "Hi"})
-			if want := "Reply sent in conversation 1042 (thread 2756871)" + tt.want; isError || text != want {
+			if want := "Reply sent in conversation 1042 (thread 4100071)" + tt.want; isError || text != want {
 				t.Errorf("got %q, isError %v, want %q", text, isError, want)
 			}
 		})
@@ -183,11 +183,11 @@ func TestSendReplyRecipients(t *testing.T) {
 func TestCreateDraftSubfolder(t *testing.T) {
 	fake := fakeapi.New(t)
 	fake.Override("GET /help/api/conversations/{id}", fakeapi.Respond(200, `{"id":1042,"status":"active"}`))
-	fake.Override("POST /help/api/conversations/{id}/threads", fakeapi.Respond(201, `{"id":2756871}`))
+	fake.Override("POST /help/api/conversations/{id}/threads", fakeapi.Respond(201, `{"id":4100071}`))
 	client := freescout.New(config.Config{URL: fake.URL + "/help", APIKey: fakeapi.APIKey}, "test-version")
 	server, _, _ := newServer(t, client)
 	text, isError := call(t, connect(t, server), "create_draft", map[string]any{"conversation_id": 1042, "text": "Hi"})
-	want := "Draft saved in conversation 1042 (thread 2756871); nothing was sent.\nOpen it at " + fake.URL + "/help/conversation/1042"
+	want := "Draft saved in conversation 1042 (thread 4100071); nothing was sent.\nOpen it at " + fake.URL + "/help/conversation/1042"
 	if isError || text != want {
 		t.Errorf("got %q, isError %v, want %q", text, isError, want)
 	}

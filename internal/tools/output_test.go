@@ -84,10 +84,10 @@ func TestBlock(t *testing.T) {
 	}
 }
 
-// The tests run in a zone three hours east of UTC (see TestMain).
+// The tests run in a zone nine hours east of UTC (see TestMain).
 func TestLocalTime(t *testing.T) {
 	for _, tt := range []struct{ in, want string }{
-		{"2026-12-08T07:00:00Z", "2026-12-08T10:00:00+03:00"},
+		{"2026-12-08T07:00:00Z", "2026-12-08T16:00:00+09:00"},
 		{"2026-12-09 13:05:00", "2026-12-09 13:05:00"},
 		{"", ""},
 	} {

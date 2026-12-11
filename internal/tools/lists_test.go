@@ -51,8 +51,8 @@ ID: 1
 Name: Support
 Email: support@example.com
 Folder: Unassigned (ID: 1, active: 4, total: 12)
-Folder: Mine (ID: 457, active: 0, total: 0)
-Folder: Starred (ID: 458, active: 0, total: 0)
+Folder: Mine (ID: 101, active: 0, total: 0)
+Folder: Starred (ID: 102, active: 0, total: 0)
 Folder: Drafts (ID: 2, active: 0, total: 1)
 Folder: Assigned (ID: 3, active: 9, total: 340)
 Folder: Closed (ID: 4, active: 0, total: 5120)
@@ -63,8 +63,8 @@ ID: 2
 Name: Billing
 Email: billing@example.com
 Folder: Unassigned (ID: 7, active: 1, total: 2)
-Folder: Mine (ID: 461, active: 0, total: 0)
-Folder: Starred (ID: 462, active: 0, total: 0)
+Folder: Mine (ID: 105, active: 0, total: 0)
+Folder: Starred (ID: 106, active: 0, total: 0)
 Folder: Drafts (ID: 8, active: 0, total: 0)
 Folder: Assigned (ID: 9, active: 0, total: 4)
 Folder: Closed (ID: 10, active: 0, total: 910)
@@ -216,7 +216,7 @@ func TestListUsers(t *testing.T) {
 		return u
 	}
 	fake.Users = []map[string]any{
-		user(33, "Billing Team", "", "team-33@example.com", "user", nil, true),
+		user(40, "Billing Team", "", "team-40@example.com", "user", nil, true),
 		user(12, "Ann", "Lee", "ann@example.com", "admin", "Support lead", true),
 		user(9, "Sam", "Ortiz", "sam@example.com", "user", "", false),
 		user(7, "Alex", "Rivera", "alex@example.com", "user", "Support agent"),
@@ -224,9 +224,9 @@ func TestListUsers(t *testing.T) {
 	text, isError := run(t, fake, "list_users")
 	const want = `Users: 4
 ---
-ID: 33
+ID: 40
 Name: Billing Team
-Email: team-33@example.com
+Email: team-40@example.com
 Role: user
 ---
 ID: 12

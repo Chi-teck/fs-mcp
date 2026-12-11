@@ -67,7 +67,7 @@ func receipt(name string) map[string]any {
 	}
 }
 
-// setAttachments makes attachments the only attachments of conversation 1042's customer thread 2756852.
+// setAttachments makes attachments the only attachments of conversation 1042's customer thread 4100052.
 func setAttachments(fake *fakeapi.Server, attachments ...map[string]any) {
 	list := make([]any, len(attachments))
 	for i, a := range attachments {
@@ -168,7 +168,7 @@ func TestDownloadAttachment(t *testing.T) {
 	args := map[string]any{"conversation_id": 1042, "attachment_id": 71}
 
 	text, isError := call(t, cs, "download_attachment", args)
-	want := "ID: 71\nFile name: receipt.txt\nMIME type: text/plain\nSize: 38 B\nThread: 2756852\nConversation: 1042\n" +
+	want := "ID: 71\nFile name: receipt.txt\nMIME type: text/plain\nSize: 38 B\nThread: 4100052\nConversation: 1042\n" +
 		"Saved to: " + dir + "/1042/71-receipt.txt"
 	if isError || text != want {
 		t.Errorf("got %q, isError %v", text, isError)
@@ -309,7 +309,7 @@ func TestDownloadAttachmentNames(t *testing.T) {
 			if tt.shown != "" {
 				want += "File name: " + tt.shown + "\n"
 			}
-			want += "MIME type: text/plain\nSize: 38 B\nThread: 2756852\nConversation: 1042\nSaved to: " + dl + "/1042/71-" + tt.saved
+			want += "MIME type: text/plain\nSize: 38 B\nThread: 4100052\nConversation: 1042\nSaved to: " + dl + "/1042/71-" + tt.saved
 			if isError || text != want {
 				t.Errorf("got %q, isError %v", text, isError)
 			}

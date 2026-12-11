@@ -144,7 +144,7 @@ func found(noun string) *regexp.Regexp {
 
 var (
 	// timeLine is a time line in the zone TestMain sets.
-	timeLine     = regexp.MustCompile(`^(Created|Updated): [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+03:00$`)
+	timeLine     = regexp.MustCompile(`^(Created|Updated): [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+09:00$`)
 	idLine       = regexp.MustCompile(`^ID: [0-9]+$`)
 	customerLine = regexp.MustCompile(`^Customer: .*<([^<>]+)> \(ID: ([1-9][0-9]*)\)$`)
 	mailboxLine  = regexp.MustCompile(`^Mailbox: ([1-9][0-9]*)$`)

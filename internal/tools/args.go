@@ -112,7 +112,7 @@ func sinceArg(name, value string) (string, error) {
 		t, err = time.ParseInLocation(time.DateOnly, value, time.Local)
 	}
 	if err != nil {
-		return "", fmt.Errorf("%s is not a valid time: use RFC 3339 with an offset (2026-12-09T10:00:00+03:00) or a date (2026-12-09).", name)
+		return "", fmt.Errorf("%s is not a valid time: use RFC 3339 with an offset (2026-12-09T10:00:00+09:00) or a date (2026-12-09).", name)
 	}
 	return t.UTC().Format(time.RFC3339), nil
 }

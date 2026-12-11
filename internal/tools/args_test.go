@@ -6,13 +6,13 @@ import (
 	"github.com/Chi-teck/fs-mcp/internal/freescout"
 )
 
-// The tests run in a zone three hours east of UTC (see TestMain).
+// The tests run in a zone nine hours east of UTC (see TestMain).
 func TestSinceArg(t *testing.T) {
 	for _, tt := range []struct{ in, want string }{
-		{"2026-12-09T10:00:00+03:00", "2026-12-09T07:00:00Z"},
+		{"2026-12-09T10:00:00+09:00", "2026-12-09T01:00:00Z"},
 		{"2026-12-09T10:00:00Z", "2026-12-09T10:00:00Z"},
 		{"2026-12-09T10:00:00.5-02:00", "2026-12-09T12:00:00Z"},
-		{"2026-12-09", "2026-12-08T21:00:00Z"},
+		{"2026-12-09", "2026-12-08T15:00:00Z"},
 	} {
 		got, err := sinceArg("created_since", tt.in)
 		if err != nil || got != tt.want {
@@ -20,8 +20,8 @@ func TestSinceArg(t *testing.T) {
 		}
 	}
 
-	const want = "created_since is not a valid time: use RFC 3339 with an offset (2026-12-09T10:00:00+03:00) or a date (2026-12-09)."
-	for _, in := range []string{"2026-02-30", "2026-12-09T10:00:00", "2026-12-09 10:00:00+03:00", "2026-12-09t10:00:00z", "09.12.2026", "yesterday", "", " 2026-12-09"} {
+	const want = "created_since is not a valid time: use RFC 3339 with an offset (2026-12-09T10:00:00+09:00) or a date (2026-12-09)."
+	for _, in := range []string{"2026-02-30", "2026-12-09T10:00:00", "2026-12-09 10:00:00+09:00", "2026-12-09t10:00:00z", "09.12.2026", "yesterday", "", " 2026-12-09"} {
 		got, err := sinceArg("created_since", in)
 		if err == nil || err.Error() != want || got != "" {
 			t.Errorf("sinceArg(%q) = %q, %v, want the refusal", in, got, err)
