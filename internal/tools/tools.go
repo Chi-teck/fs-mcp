@@ -205,17 +205,12 @@ type restated struct {
 func (r *restated) Error() string { return r.text }
 func (r *restated) Unwrap() error { return r.err }
 
-// restate words a 403 as one sentence for every tool and a 404 as notFound says. Other failures, the 401 sentences
-// included, pass unchanged.
+// restate words a 404 as notFound says. Other failures pass unchanged: a 403 keeps FreeScout's own message, which
+// names the cause (API access turned off for the key's owner, a read-only key, a mailbox or conversation the key or
+// its owner cannot reach), and the 401 sentences are the client's.
 func restate(err error, notFound string) error {
 	var e *freescout.Error
-	if !errors.As(err, &e) {
-		return err
-	}
-	switch e.Status {
-	case http.StatusForbidden:
-		return &restated{"FreeScout refused: the key is read-only, or its owner cannot access this mailbox (403).", err}
-	case http.StatusNotFound:
+	if errors.As(err, &e) && e.Status == http.StatusNotFound {
 		return &restated{notFound, err}
 	}
 	return err

@@ -201,9 +201,8 @@ func TestCreateDraftSubfolder(t *testing.T) {
 
 func TestWriteFailures(t *testing.T) {
 	const (
-		again     = " anyway: check with get_conversation before trying again."
-		forbidden = "FreeScout refused: the key is read-only, or its owner cannot access this mailbox (403)."
-		noUser    = "FreeScout API 400 POST conversations/1042/threads: user: `user` parameter is required"
+		again  = " anyway: check with get_conversation before trying again."
+		noUser = "FreeScout API 400 POST conversations/1042/threads: user: `user` parameter is required"
 	)
 	respond := func(method, pattern string, status int, body string) func(*fakeapi.Server, *freescout.Client) {
 		return func(f *fakeapi.Server, _ *freescout.Client) {
@@ -229,10 +228,12 @@ func TestWriteFailures(t *testing.T) {
 			requests int // how many requests the fake gets
 		}{
 			{"unknown conversation", 9999, nil, "Conversation 9999 not found (404).", 1},
-			{"read refused", 1042, get(403, `{"message":"Made-up refusal"}`), forbidden, 1},
+			{"read refused", 1042, get(403, `{"message":"Made-up refusal"}`), "FreeScout API 403 GET conversations/1042: Made-up refusal", 1},
 			{"read fails", 1042, get(500, "<html><body>Server error</body></html>"), "FreeScout API 500 GET conversations/1042: no details", 1},
-			{"read key", 1042, post(403, `{"message":"Provided API key allows only read-operations."}`), forbidden, 2},
-			{"no mailbox access", 1042, post(403, `{"message":"Forbidden: Provided API key is not permitted to access this mailbox"}`), forbidden, 2},
+			{"read key", 1042, post(403, `{"message":"Provided API key allows only read-operations."}`),
+				"FreeScout API 403 POST conversations/1042/threads: Provided API key allows only read-operations.", 2},
+			{"no mailbox access", 1042, post(403, `{"message":"Forbidden: Provided API key is not permitted to access this mailbox"}`),
+				"FreeScout API 403 POST conversations/1042/threads: Forbidden: Provided API key is not permitted to access this mailbox", 2},
 			{"thread refused", 1042, post(400, `{"message":"Error occurred","_embedded":{"errors":[{"path":"user","message":"`+"`user` parameter is required"+`","source":"JSON"}]}}`), noUser, 2},
 			{"server error", 1042, post(500, "<html><body>Server error</body></html>"),
 				"FreeScout API 500 POST conversations/1042/threads: no details; " + tool.what + again, 2},

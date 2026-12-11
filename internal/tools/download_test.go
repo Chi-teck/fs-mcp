@@ -226,7 +226,7 @@ func TestDownloadAttachmentFailures(t *testing.T) {
 			"Conversation 9999 not found (404).", "HTTP 404", 1},
 		{"conversation refused", map[string]any{"conversation_id": 1042, "attachment_id": 71}, func(f *fakeapi.Server) {
 			f.Override("GET /api/conversations/{id}", fakeapi.Respond(403, `{"message":"Made-up refusal"}`))
-		}, "FreeScout refused: the key is read-only, or its owner cannot access this mailbox (403).", "HTTP 403", 1},
+		}, "FreeScout API 403 GET conversations/1042: Made-up refusal", "HTTP 403", 1},
 		{"attachment not listed", map[string]any{"conversation_id": 1042, "attachment_id": 99}, nil,
 			"Conversation 1042 has no attachment 99.", "failed", 1},
 		{"listed size over the limit", map[string]any{"conversation_id": 1042, "attachment_id": 71}, func(f *fakeapi.Server) {

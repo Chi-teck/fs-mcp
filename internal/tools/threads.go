@@ -105,7 +105,7 @@ func (h *handlers) readConversation(ctx context.Context, id int) (freescout.Conv
 	return c, nil
 }
 
-// addThread adds t to conversation id and returns the new thread. A 403 and a 404 are restated as for every tool.
+// addThread adds t to conversation id and returns the new thread. A 404 is restated as for every tool.
 // A failure that leaves the outcome unknown says that FreeScout may have added the thread anyway (what, such as "the
 // reply may have been sent"), so that the model checks before it repeats a write. Such a failure is one without an
 // answer (a timeout, a cancelled call, a dropped connection), a server error, or a success without the thread. A 413

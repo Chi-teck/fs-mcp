@@ -207,7 +207,6 @@ func TestUpdateConversationRefused(t *testing.T) {
 
 func TestUpdateConversationFailures(t *testing.T) {
 	const (
-		forbidden  = "FreeScout refused: the key is read-only, or its owner cannot access this mailbox (403)."
 		noPriority = `{"message":"Error occurred","_embedded":{"errors":[{"path":"priority","message":"Invalid priority: unknown priority level.","source":"JSON"}]}}`
 	)
 	respond := func(pattern string, status int, body string) func(*fakeapi.Server, *freescout.Client) {
@@ -228,12 +227,13 @@ func TestUpdateConversationFailures(t *testing.T) {
 		wantLog  string // the log line's outcome; "" when not checked
 	}{
 		{"unknown conversation", 9999, map[string]any{"status": "closed"}, nil, "Conversation 9999 not found (404).", 1, "HTTP 404"},
-		{"read refused", 1042, map[string]any{"status": "closed"}, respond(get, 403, `{"message":"Made-up refusal"}`), forbidden, 1, ""},
+		{"read refused", 1042, map[string]any{"status": "closed"}, respond(get, 403, `{"message":"Made-up refusal"}`), "FreeScout API 403 GET conversations/1042: Made-up refusal", 1, ""},
 		{"read fails", 1042, map[string]any{"status": "closed"}, respond(get, 500, "<html><body>Server error</body></html>"),
 			"FreeScout API 500 GET conversations/1042: no details", 1, ""},
 		{"unknown priority", 1042, map[string]any{"priority": "Critical", "add_tags": []string{"urgent"}}, respond(put, 400, noPriority),
 			"FreeScout API 400 PUT conversations/1042: priority: Invalid priority: unknown priority level.", 2, ""},
-		{"read key", 1042, map[string]any{"status": "closed"}, respond(put, 403, `{"message":"Provided API key allows only read-operations."}`), forbidden, 2, ""},
+		{"read key", 1042, map[string]any{"status": "closed"}, respond(put, 403, `{"message":"Provided API key allows only read-operations."}`),
+			"FreeScout API 403 PUT conversations/1042: Provided API key allows only read-operations.", 2, ""},
 		{"gone after the read", 1042, map[string]any{"status": "closed"}, respond(put, 404, `{"message":"Not Found"}`), "Conversation 1042 not found (404).", 2, ""},
 		{"no answer", 1042, map[string]any{"status": "closed"}, func(f *fakeapi.Server, c *freescout.Client) {
 			f.Override(put, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
@@ -244,7 +244,7 @@ func TestUpdateConversationFailures(t *testing.T) {
 			"Changed: status pending → closed.\nChanging the tags failed: FreeScout API 500 PUT conversations/1042/tags: no details", 3, "HTTP 500"},
 		{"tags refused after the update", 1042, map[string]any{"status": "closed", "add_tags": []string{"urgent"}},
 			respond(tagz, 403, `{"message":"Made-up refusal"}`),
-			"Changed: status pending → closed.\nChanging the tags failed: " + forbidden, 3, "HTTP 403"},
+			"Changed: status pending → closed.\nChanging the tags failed: FreeScout API 403 PUT conversations/1042/tags: Made-up refusal", 3, "HTTP 403"},
 		{"tags fail alone", 1042, map[string]any{"add_tags": []string{"urgent"}}, respond(tagz, 500, "<html><body>Server error</body></html>"),
 			"FreeScout API 500 PUT conversations/1042/tags: no details", 2, "HTTP 500"},
 	} {

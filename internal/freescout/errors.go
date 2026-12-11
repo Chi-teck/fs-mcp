@@ -79,7 +79,7 @@ func unauthorizedError(header http.Header, body []byte) *Error {
 	if proxy {
 		return &Error{http.StatusUnauthorized, "The proxy in front of FreeScout refused the request (401); check FS_MCP_BASIC_AUTH_USER and FS_MCP_BASIC_AUTH_PASSWORD."}
 	}
-	return &Error{http.StatusUnauthorized, "FreeScout rejected the API key; it may have been deleted or regenerated (401)."}
+	return &Error{http.StatusUnauthorized, "FreeScout rejected the API key: it is wrong or revoked, or its owner is disabled or deleted (401)."}
 }
 
 // redirectError names only the scheme and host of the redirect's target: its path and query may hold secrets.

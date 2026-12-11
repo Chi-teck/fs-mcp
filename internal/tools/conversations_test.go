@@ -325,7 +325,7 @@ func TestSearchConversationsFailures(t *testing.T) {
 		status     int
 		want       string
 	}{
-		{"403", `{"message":"Made-up refusal"}`, 403, "FreeScout refused: the key is read-only, or its owner cannot access this mailbox (403)."},
+		{"403", `{"message":"Forbidden"}`, 403, "FreeScout API 403 GET conversations: Forbidden"},
 		{"404", `{"message":"Not Found","_embedded":{"errors":[]}}`, 404, listNotFound},
 		{"500", "<html><body>Server error</body></html>", 500, "FreeScout API 500 GET conversations: no details"},
 	} {
@@ -594,7 +594,7 @@ func TestGetConversationNumber(t *testing.T) {
 		want   string
 	}{
 		{404, listNotFound},
-		{403, "FreeScout refused: the key is read-only, or its owner cannot access this mailbox (403)."},
+		{403, "FreeScout API 403 GET conversations: Made-up refusal"},
 	} {
 		fake = fakeapi.New(t)
 		fake.Override("GET /api/conversations", fakeapi.Respond(tt.status, `{"message":"Made-up refusal"}`))
@@ -616,8 +616,8 @@ func TestGetConversationFailures(t *testing.T) {
 		want   string
 	}{
 		{"unknown conversation", map[string]any{"conversation_id": 9999}, 0, "", "Conversation 9999 not found (404)."},
-		{"403", map[string]any{"conversation_id": 1042}, 403, `{"message":"Made-up refusal"}`,
-			"FreeScout refused: the key is read-only, or its owner cannot access this mailbox (403)."},
+		{"403", map[string]any{"conversation_id": 1042}, 403, `{"message":"Forbidden: API key owner is not permitted to access this conversation"}`,
+			"FreeScout API 403 GET conversations/1042: Forbidden: API key owner is not permitted to access this conversation"},
 		{"500", map[string]any{"conversation_id": 1042}, 500, "<html><body>Server error</body></html>",
 			"FreeScout API 500 GET conversations/1042: no details"},
 		{"404 after the lookup", map[string]any{"number": 1042}, 404, `{"message":"Not Found"}`, "Conversation 1042 not found (404)."},

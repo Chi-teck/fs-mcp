@@ -106,7 +106,7 @@ func TestStartupFailures(t *testing.T) {
 			return f.URL, fakeapi.APIKey
 		}, "FS_MCP_API_KEY must be a personal API key, not the Global API Key (501)"},
 		{"wrong key", func(f *fakeapi.Server) (string, string) { return f.URL, "wrong-key-0b3d" },
-			"FreeScout rejected the API key; it may have been deleted or regenerated (401)."},
+			"FreeScout rejected the API key: it is wrong or revoked, or its owner is disabled or deleted (401)."},
 		{"proxy", func(f *fakeapi.Server) (string, string) {
 			f.BasicAuthUser, f.BasicAuthPassword = "proxy-user", "proxy-password-8e2a"
 			return f.URL, fakeapi.APIKey

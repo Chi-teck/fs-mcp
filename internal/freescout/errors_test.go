@@ -44,7 +44,7 @@ func TestStatusErrors(t *testing.T) {
 
 func TestUnauthorized(t *testing.T) {
 	const (
-		key   = "FreeScout rejected the API key; it may have been deleted or regenerated (401)."
+		key   = "FreeScout rejected the API key: it is wrong or revoked, or its owner is disabled or deleted (401)."
 		proxy = "The proxy in front of FreeScout refused the request (401); check FS_MCP_BASIC_AUTH_USER and FS_MCP_BASIC_AUTH_PASSWORD."
 	)
 	ctx := t.Context()

@@ -133,7 +133,7 @@ func TestListMailboxesFailedFolders(t *testing.T) {
 	}{
 		{"403", func(f *fakeapi.Server) {
 			f.Override("GET /api/mailboxes/2/folders", fakeapi.Respond(403, `{"message":"Made-up refusal of this mailbox","_embedded":{"errors":[]}}`))
-		}, "Folder error: FreeScout refused: the key is read-only, or its owner cannot access this mailbox (403)."},
+		}, "Folder error: FreeScout API 403 GET mailboxes/2/folders: Made-up refusal of this mailbox"},
 		{"404", func(f *fakeapi.Server) { delete(f.Folders, 2) }, "Folder error: Mailbox 2 not found (404)."},
 		{"500", func(f *fakeapi.Server) {
 			f.Override("GET /api/mailboxes/2/folders", fakeapi.Respond(500, "<html><body>Server error</body></html>"))
@@ -160,17 +160,19 @@ func TestListFailures(t *testing.T) {
 	for _, tt := range []struct {
 		name       string
 		status     int
-		body, want string
+		body, want string // {path} in want stands for the API path
 	}{
-		{"403", 403, `{"message":"Made-up refusal"}`, "FreeScout refused: the key is read-only, or its owner cannot access this mailbox (403)."},
+		// API access turned off for the key's owner.
+		{"403", 403, `{"message":"API access is not enabled for this user."}`, "FreeScout API 403 GET {path}: API access is not enabled for this user."},
 		{"404", 404, `{"message":"Not Found","_embedded":{"errors":[]}}`, listNotFound},
 	} {
 		for _, tool := range []string{"list_mailboxes", "list_users"} {
 			t.Run(tt.name+" "+tool, func(t *testing.T) {
+				path := strings.TrimPrefix(tool, "list_")
 				fake := fakeapi.New(t)
-				fake.Override("GET /api/"+strings.TrimPrefix(tool, "list_"), fakeapi.Respond(tt.status, tt.body))
+				fake.Override("GET /api/"+path, fakeapi.Respond(tt.status, tt.body))
 				text, isError := run(t, fake, tool)
-				if !isError || text != tt.want {
+				if !isError || text != strings.ReplaceAll(tt.want, "{path}", path) {
 					t.Errorf("isError %v, text %q", isError, text)
 				}
 			})
