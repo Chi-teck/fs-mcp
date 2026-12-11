@@ -297,10 +297,10 @@ func TestLoadFolderPair(t *testing.T) {
 	}{
 		{"same path", att, att, msgSameFolders},
 		{"download is a symlink to the upload folder", att, toAtt, msgSameFolders},
-		{"download inside attachment", att, attSub, msgDownloadInAtt},
+		{"download inside the upload folder", att, attSub, msgDownloadInAtt},
 		{"download is a symlink into the upload folder", att, toAttSub, msgDownloadInAtt},
-		{"attachment inside download", dlSub, dl, msgAttInDownload},
-		{"attachment is a symlink into the download folder", toDlSub, dl, msgAttInDownload},
+		{"upload folder inside download", dlSub, dl, msgAttInDownload},
+		{"upload folder is a symlink into the download folder", toDlSub, dl, msgAttInDownload},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

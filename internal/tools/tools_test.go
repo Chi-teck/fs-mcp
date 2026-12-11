@@ -40,7 +40,7 @@ func newServer(t *testing.T, client *freescout.Client) (*mcp.Server, *log.Logger
 	return newServerWithFolders(t, client, nil, nil)
 }
 
-// newServerWithFolders is newServer with the attachment and download folders' handles; nil turns a folder off.
+// newServerWithFolders is newServer with the upload and download folders' handles; nil turns a folder off.
 func newServerWithFolders(t *testing.T, client *freescout.Client, attachments, downloads *os.Root) (*mcp.Server, *log.Logger, *bytes.Buffer) {
 	t.Helper()
 	buf := &bytes.Buffer{}

@@ -45,7 +45,7 @@ func liveServer(t *testing.T) (*mcp.ClientSession, freescout.User) {
 	return liveServerWithFolders(t, nil, nil)
 }
 
-// liveServerWithFolders is liveServer with the attachment and download folders' handles; nil turns a folder off.
+// liveServerWithFolders is liveServer with the upload and download folders' handles; nil turns a folder off.
 func liveServerWithFolders(t *testing.T, attachments, downloads *os.Root) (*mcp.ClientSession, freescout.User) {
 	t.Helper()
 	client := liveClient(t)
@@ -266,15 +266,14 @@ func TestLiveGetCustomer(t *testing.T) {
 const readFixtureCustomer = "fs-mcp-read-test@example.com"
 
 // findFixture finds the conversation of customer's fixture file in testdata on the test instance and returns its ID and
-// its number; it fails, naming the command that creates the conversation, when the instance has none. The record
-// found must carry the customer's address, so that a search that ignored its filter can never lead a test to another
-// conversation.
+// its number; it fails, naming the fixture file to deliver, when the instance has none. The record found must carry
+// the customer's address, so that a search that ignored its filter can never lead a test to another conversation.
 func findFixture(t *testing.T, cs *mcp.ClientSession, customer, file string) (id, number string) {
 	t.Helper()
 	found := liveCall(t, cs, "search_conversations", map[string]any{"customer_email": customer, "limit": 1}, true)
 	if found == "No conversations found." {
-		t.Fatalf("the test instance has no conversation from %s: deliver internal/tools/testdata/%s to it, "+
-			"for example with: task inject-email -- 1 < internal/tools/testdata/%s", customer, file, file)
+		t.Fatalf("the test instance has no conversation from %s: deliver internal/tools/testdata/%s to a mailbox of "+
+			"the test instance", customer, file)
 	}
 	// Only the first record counts, so that its ID, its number and its customer belong to one conversation.
 	_, record, _ := strings.Cut(found, "\n---\n")
@@ -577,7 +576,7 @@ func TestLiveWrites(t *testing.T) {
 	}
 }
 
-// TestLiveAttachments saves a draft and sends a reply, each with a text file and a PNG from a temporary attachment
+// TestLiveAttachments saves a draft and sends a reply, each with a text file and a PNG from a temporary upload
 // folder, in the conversation of testdata/write-conversation.eml, and reads each thread back. It prints nothing from
 // the instance, but logs the IDs of the draft's conversation and thread and the stamp of the texts, to find the draft
 // in the web UI and the reply in the mail catcher.

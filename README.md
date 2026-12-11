@@ -18,8 +18,10 @@ log holds no tool arguments or results.
 - Use a personal API key, ideally a bot user's (see [Access control](#access-control)). If its owner is not an
   administrator, "Users are allowed to access API" in `Manage » Settings » General` must stay on: turning it off stops
   the key at once.
-- Download `fs-mcp` for Linux or macOS (amd64 or arm64) from the
-  [releases page](https://github.com/Chi-teck/fs-mcp/releases), make it executable and put it on your `PATH`.
+- From the [releases page](https://github.com/Chi-teck/fs-mcp/releases), download `fs-mcp_<version>_<os>_<arch>`
+  for your system: `<os>` is `linux` or `darwin` (macOS), `<arch>` is `amd64` or `arm64`. Rename it to `fs-mcp`,
+  make it executable and put it on your `PATH`. On macOS, if the system refuses to open it, run
+  `xattr -d com.apple.quarantine fs-mcp`.
 
 ## Tools
 

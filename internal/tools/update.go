@@ -131,7 +131,7 @@ func (h *handlers) updateConversation(ctx context.Context, a updateConversationA
 		}
 	}
 	if a.Status != nil {
-		if record(*a.Status == c.Status, "status "+c.Status+" → "+*a.Status, "status already "+c.Status) {
+		if record(*a.Status == c.Status, "status "+oneLine(c.Status)+" → "+*a.Status, "status already "+oneLine(c.Status)) {
 			update.Status = *a.Status
 		}
 	}

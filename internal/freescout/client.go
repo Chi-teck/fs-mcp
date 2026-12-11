@@ -126,8 +126,8 @@ func (c *Client) Download(ctx context.Context, fileURL string, limit int64) ([]b
 }
 
 // send sends req within limit and returns the status and the body of a successful answer, read up to maxBytes
-// bytes. Every failure is an *Error that names the request as what. It adds User-Agent and Basic auth, so every
-// request carries them, downloads included.
+// bytes. Every failure is an *Error; those that name the request name it as what. It adds User-Agent and Basic auth,
+// so every request carries them, downloads included.
 func (c *Client) send(ctx context.Context, req *http.Request, limit time.Duration, maxBytes int64, what string) (int, []byte, error) {
 	// A shorter deadline of the caller is the limit the timeout sentence names; one already past leaves 0 s.
 	if d, ok := ctx.Deadline(); ok {
