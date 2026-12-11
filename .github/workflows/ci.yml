@@ -33,3 +33,17 @@ jobs:
         run: go vet ./...
       - name: go test
         run: go test ./...
+
+  # Known vulnerabilities in code fs-mcp reaches, in its dependencies (indirect
+  # ones included) and in the standard library. Stable Go, as release binaries
+  # are built with.
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

@@ -131,3 +131,7 @@ The main threat is prompt injection: a customer email written to steer the model
 The key and the Basic authentication password never appear in output, logs or errors. Redirects are refused, so
 requests go only to the host of `FS_MCP_URL`. API responses are capped at 32 MB. There are no caches, background work
 or automatic retries.
+
+## Development
+
+See [DEVELOPMENT.md](DEVELOPMENT.md).

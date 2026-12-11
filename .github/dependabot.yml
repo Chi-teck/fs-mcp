@@ -1,0 +1,17 @@
+# Monthly update pull requests. Go modules: direct dependencies only; indirect
+# ones stay at the versions the modules that need them ask for (see
+# DEVELOPMENT.md). Security updates are switched on in the repository settings
+# and cover indirect modules too.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    allow:
+      - dependency-type: direct
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
