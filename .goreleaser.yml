@@ -1,0 +1,40 @@
+# Release build for fs-mcp — https://goreleaser.com
+#
+# Driven by .github/workflows/release.yml on a v* tag. To see what a release
+# would produce without tagging or publishing anything:
+#
+#   goreleaser release --snapshot --clean
+version: 2
+
+project_name: fs-mcp
+
+builds:
+  # Pure Go, so every target below cross-compiles from the Linux runner and the
+  # binaries stay static. -trimpath keeps the build machine's paths out of them.
+  #
+  # No windows: the upload-root confinement (FS_MCP_UPLOAD_ROOT) is written and
+  # tested for POSIX paths only, and the tests do not build there
+  # (syscall.Mkfifo).
+  - main: './cmd/fs-mcp'
+    env:
+      - 'CGO_ENABLED=0'
+    goos: ['linux', 'darwin']
+    goarch: ['amd64', 'arm64']
+    flags: ['-trimpath']
+    # The tag itself (v1.0.0), as `go install …@v1.0.0` would report it.
+    ldflags: ['-s -w', '-X main.version={{ .Tag }}']
+
+archives:
+  # Bare binaries, as the README's Install section describes.
+  - formats: ['binary']
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+
+checksum:
+  name_template: 'checksums.txt'
+
+changelog:
+  sort: 'asc'
+
+release:
+  # A tag carrying a pre-release suffix (v1.0.0-rc1) is published as one.
+  prerelease: 'auto'
